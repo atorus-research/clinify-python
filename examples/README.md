@@ -37,6 +37,21 @@ LibreOffice renderings can be compared the same way, but only as an indication: 
 add the bottom cell margin to exact-height rows as Word does, so `alt` differs, and it substitutes
 another monospaced font when Courier New is not installed.
 
+## Word verification items V2-V6
+
+`examples/word_checks.py` writes the test documents for the Word verification items of 09 §9.4
+and measures the PDFs that Word exports from them:
+
+```
+python examples/word_checks.py write [path/to/clinify-cleanroom-spec]
+python examples/word_checks.py measure v3_header_leading path/to/v3_header_leading.pdf [--json]
+```
+
+`write` puts the documents and a generated `README.md` in `examples/out/word-checks/`; the README
+says, for each document, what to check in Word and what `measure` reports. The specification
+directory is needed only for V6 (`demog` data). The `r1_rule_*` documents are a diagnostic for
+`QUESTIONS.md` Q-9, not part of 09 §9.4.
+
 ## Regenerating the fixtures
 
 Only needed if the reference PDFs change:

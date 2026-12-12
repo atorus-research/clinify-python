@@ -167,8 +167,12 @@ def _as_bytes(x):
     return None
 
 
-def extract_shapes(pdf: pathlib.Path) -> list[dict]:
-    """Per page: thin filled rectangles (rules) and the fonts of visible text."""
+def extract_shapes(pdf: pathlib.Path, max_height: float = RULE_MAX_HEIGHT) -> list[dict]:
+    """Per page: thin filled rectangles (rules) and the fonts of visible text.
+
+    ``max_height`` is the greatest rule thickness kept (default 2.5 pt, 09 §9.3); the Word
+    checks of ``word_checks.py`` raise it to see rules up to 12 pt (V5).
+    """
     from pypdf import PdfReader
     from pypdf.generic import ContentStream
 
@@ -225,7 +229,7 @@ def extract_shapes(pdf: pathlib.Path) -> list[dict]:
                     # draws borders this way); its rectangle is the line widened by half the width
                     half = width * abs(ctm[3]) / 2
                     for (xa, ya), (xb, yb) in segs:
-                        if abs(ya - yb) < 0.01 and xa != xb and 0 < 2 * half <= RULE_MAX_HEIGHT + 1e-6:
+                        if abs(ya - yb) < 0.01 and xa != xb and 0 < 2 * half <= max_height + 1e-6:
                             rules.append([_r(min(xa, xb)), _r(height - ya - half), _r(max(xa, xb)),
                                           _r(height - ya + half), stroke])
                 if op in ("f", "F", "f*", "B", "B*", "b", "b*"):
@@ -233,7 +237,7 @@ def extract_shapes(pdf: pathlib.Path) -> list[dict]:
                         xs = [p[0] for p in pts]
                         ys = [p[1] for p in pts]
                         x0, x1, y0, y1 = min(xs), max(xs), min(ys), max(ys)
-                        if 0 < y1 - y0 <= RULE_MAX_HEIGHT + 1e-6:
+                        if 0 < y1 - y0 <= max_height + 1e-6:
                             rules.append([_r(x0), _r(height - y1), _r(x1), _r(height - y0), fill])
                 if op in ("f", "F", "f*", "B", "B*", "b", "b*", "n", "S", "s"):
                     path, segs, cur = [], [], None

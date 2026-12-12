@@ -268,3 +268,99 @@ Not changed (outside this follow-up's scope): `docs/getting-started.md:179` stil
 ### Outcome
 
 `python -m pytest`: 182 passed, 1 skipped (schema validation, no schemas here).
+
+## Session 5 (2026-12-12): Word check fixes, V2-V6 documents
+
+### Sources consulted
+
+- `CLEANROOM.md`, `STATUS.md`, `QUESTIONS.md`, `word-check/README.md` and the reports in
+  `word-check/2026-12-12/` (coordinator's measurements in Word for Mac 16.115.3).
+- `clinify-cleanroom-spec` (tag `spec-v1`): `PROCESS.md`, `QUESTIONS.md`, `inputs/standards.md`;
+  `spec/05-layout.md` §5.5 (rows, rules, group padding), §5.9, §5.10; `spec/06-docx-writer.md` §6.2,
+  §6.4, §6.6, §6.7, §6.9, §6.11; `spec/09-test-plan.md` §9.4; `spec/01-public-api.md` §4.4;
+  `spec/04-pagination.md` §4.7. Nothing under `reviews/` or `tools/` was opened. No web access.
+- ECMA-376 Part 1 (from knowledge of the standard; no copy could be fetched): §17.6.17 `sectPr`
+  (document final section properties, child of `w:body`), §17.6.18 `sectPr` (section properties in a
+  paragraph's `w:pPr`, ending a section there), §17.6.22 `type` (section break type, default
+  `nextPage`); §17.4.66 `tcBorders` and its conflict rule; the `CT_TcBorders` and `CT_TcPr` element
+  order (for the diagnostic documents).
+
+### Packages used
+
+Python 3.13.18, pandas 3.0.5, numpy 2.5.3, pypdf 6.17.0, poppler `pdftotext` 24.02.0,
+LibreOffice 24.2.7.2 (all present). Python's `xml.etree.ElementTree`, `zipfile`, `argparse`.
+
+### Knowledge used that is not from a listed source
+
+General Python only.
+
+### 1. Extra last page (fixed)
+
+Cause: the writer followed 06 §6.2 literally and put `w:sectPr` in the final paragraph's `w:pPr`.
+By ECMA-376 §17.6.18 a paragraph-level `w:sectPr` marks the end of a section at that paragraph; the
+properties of the document's last section are the body-level `w:sectPr` of §17.6.17 (the section
+06 §6.2 itself cites). The documents therefore had two sections: the content, ended (with the
+default `nextPage` break, §17.6.22) by the final paragraph, and an empty last section with no
+properties of its own. Word gave that section its default page (US Letter portrait, 612 × 792 pt)
+and the header and footer inherited from the first section (cut off, since the tables are A4
+landscape width), and counted it in `NUMPAGES`: exactly the coordinator's observation.
+LibreOffice drops an empty last section, which is why it did not show the page.
+
+Fix (`src/clinify/docx/writer.py`, `_write_body`): the body ends `…</w:tbl><w:p/><w:sectPr>…</w:sectPr>`.
+The final paragraph stays (it ends the last table, as before, and was already in the content
+section, so the layout of the content does not change); it no longer carries the section
+properties. Raised as Q-8 so the spec text (06 §6.2, 09 §9.2 "sectPr in the last paragraph") can be
+corrected.
+
+Tests: `tests/test_docx.py::test_single_final_section` (new) and the helper
+`assert_single_final_section`, used by the case and multi-table tests: exactly one `w:sectPr`, the
+last child of `w:body`, none inside a `w:pPr`, preceded by the final paragraph without a page
+break. The old assertions looked for the `w:sectPr` inside the last paragraph and so endorsed the
+bug.
+
+### 2. Rule positions (not fixed: question Q-9)
+
+From the reports: every word is within 0.5 pt, so Word gives the rules the reference's space. Only
+the drawn position of rules that are the `w:bottom` border of row 2 or 3 of a table differs (row 2:
+1.00 pt higher, `alt` 0.75; row 3: 2.00 pt higher), while bottom borders of row 1 and all top
+borders match. ECMA-376 §17.4.66 does not say where on a shared row edge a border is drawn or which
+row's height holds it, so the standard does not explain the offset. The calibration constants of
+05 §5.9 cannot fix it: moving the rule relative to the text above and below at once needs different
+markup, and the offset grows with the row index. 06 §6.6 requires each rule on exactly one side of
+one row, so writing the rule as the top border of the row beneath (or on both sides) is a change the
+spec does not allow. Question Q-9 written; the writer is unchanged. To answer it with
+measurements, `examples/word_checks.py` writes three variants of a `listing`-like table
+(`r1_rule_a_bottom` = current markup, `r1_rule_b_top`, `r1_rule_c_both`) and `measure` reports each
+rule's top against the text above it. In LibreOffice the three variants render identically.
+
+### 3. V2-V6 documents
+
+`examples/word_checks.py write [SPEC_DIR]` writes to `examples/out/word-checks/` (git-ignored, like
+the case outputs) the documents below and a generated `README.md` stating what to measure in each;
+`measure ITEM PDF [--json]` measures a PDF that Word exported (words via `pdftotext -bbox`, rules
+via the content stream, reusing `geometry.py`; `extract_shapes` gained a `max_height` parameter,
+default unchanged, so V5 can see rules up to 12 pt).
+
+| Document | Item | Automatic measurement |
+|---|---|---|
+| `v2_auto_page` | V2: `clin_auto_page`, 30 groups of 3-8 two-line rows and group G16 of 80 rows, under a group label and two-row header | pages start at group boundaries except inside G16; label and header on every page; no row divided; first/last row of each page (where Word divides G16) |
+| `v3_header_leading` | V3: three-line header labels at `header_leading` 0.8, 1.0, 1.2 | line distances against f × the 1.0 distance, ±0.25 pt |
+| `v4_header_footer` | V4: titles (3 lines) and footnotes (2 lines) on US Letter, 36 pt header/footer | title, footnote and footnote-rule tops against the distances (offsets from the reference); repair prompt recorded by hand |
+| `v5_rule_widths` | V5: 0.25/1/6/12 pt × solid/double/dotted/dashed, as top and bottom borders | line thickness per rule, pieces and dash patterns; solid/dotted/dashed judged at ±0.25 pt, double recorded |
+| `v6_demog_base0`, `v6_demog_base5` | V6: `demog` with `GROUP_PAD_BASE` 0 and 5 | extra space above each padded row; the Word settings investigation stays manual |
+
+Checked here against LibreOffice renderings (only to exercise the measurements): V2, V4, V5, V6
+and R1 pass; V3 fails for leading 0.8 (LibreOffice puts the first two lines 7.15 pt apart), which
+is the kind of difference V3 exists to find in Word. `tests/test_word_checks.py` (new) writes all
+documents and checks their structure, the R1 border variants and that V6 restores the constant.
+
+### 4. Cases
+
+`python examples/run_cases.py`: 1, 11 and 40 pages planned and printed by LibreOffice. Geometry
+against LibreOffice PDFs as before: `demog` and `listing` differ only in the substituted font, `alt`
+shows the known exact-row difference (566 lines, the same count as with the session 4 writer).
+
+### Outcome
+
+`python -m pytest`: 181 passed, 6 skipped (schema validation; polars-only tests, polars not
+installed in this container).

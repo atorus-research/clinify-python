@@ -45,6 +45,29 @@ def test_package_parts_and_relationships(small):
     assert "creator" not in core
 
 
+def assert_single_final_section(root):
+    """One section, whose properties are the body's last child (ECMA-376 Part 1 §17.6.17).
+
+    A ``w:sectPr`` inside a paragraph's ``w:pPr`` ends a section at that paragraph (§17.6.18), so
+    one there would leave an empty final section with Word's default page: the extra portrait
+    US Letter page of the Word check of 2026-12-12.
+    """
+    body = root.find(W + "body")
+    children = list(body)
+    assert children[-1].tag == W + "sectPr"
+    assert children[-2].tag == W + "p"  # the final paragraph, after the last table
+    assert len(list(root.iter(W + "sectPr"))) == 1
+    assert root.find(f".//{W}pPr/{W}sectPr") is None
+
+
+def test_single_final_section(small):
+    for x in (c.clintable(small), c.clintable(small).clin_page_by(max_rows=2).clin_add_footnote_page(["N"])):
+        root = xml(write(x))
+        assert_single_final_section(root)
+        final_p = list(root.find(W + "body"))[-2]
+        assert final_p.find(f".//{W}br") is None  # no page break after the last table
+
+
 def test_defaults_left_aligned_letter(small):
     root = xml(write(c.clintable(small)))
     tbl = body_tables(root)[0]
@@ -52,7 +75,7 @@ def test_defaults_left_aligned_letter(small):
     widths = [int(a(g, "w")) for g in tbl.iter(W + "gridCol")]
     assert widths == [3240] * 4
     assert a(tbl.find(f"{W}tblPr/{W}tblW"), "w") == "12960"
-    sect = root.find(f"{W}body/{W}p/{W}pPr/{W}sectPr")
+    sect = root.find(f"{W}body/{W}sectPr")
     pg = sect.find(W + "pgSz")
     assert (a(pg, "w"), a(pg, "h"), a(pg, "orient")) == ("15840", "12240", "landscape")
     mar = sect.find(W + "pgMar")
@@ -104,13 +127,12 @@ def case_docs(inputs_dir):
 def test_case_page_setup_and_alignment(case_docs):
     for name, data in case_docs.items():
         root = xml(data)
-        sect = root.find(f"{W}body/{W}p/{W}pPr/{W}sectPr")
+        sect = root.find(f"{W}body/{W}sectPr")
         pg = sect.find(W + "pgSz")
         assert (a(pg, "w"), a(pg, "h")) == ("16838", "11906")
         mar = sect.find(W + "pgMar")
         assert [a(mar, k) for k in ("top", "left", "header", "footer")] == ["1417", "1417", "705", "705"]
-        assert len(root.findall(f"{W}body/{W}p/{W}pPr/{W}sectPr")) == 1
-        assert list(root.find(W + "body"))[-1].find(f"{W}pPr/{W}sectPr") is not None
+        assert_single_final_section(root)
         for tbl in body_tables(root):
             assert a(tbl.find(f"{W}tblPr/{W}jc"), "val") == "center"
 
@@ -290,9 +312,10 @@ def test_multi_table_document(small):
     root = xml(data)
     children = list(root.find(W + "body"))
     kinds = [ch.tag.split("}")[1] for ch in children]
-    assert kinds == ["tbl", "p", "tbl", "p", "tbl", "p", "tbl", "p"]
+    assert kinds == ["tbl", "p", "tbl", "p", "tbl", "p", "tbl", "p", "sectPr"]
     assert text_of(children[0]) == "Notes"
-    assert all(ch.find(f".//{W}br") is not None for ch in children[1:-1:2])
+    assert all(ch.find(f".//{W}br") is not None for ch in children[1:-2:2])
+    assert_single_final_section(root)
     assert len(list(root.iter(W + "sectPr"))) == 1
     assert root.find(f".//{W}pgNumType") is None
     hdr = xml(data, "word/header1.xml")

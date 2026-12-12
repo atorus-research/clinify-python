@@ -382,4 +382,12 @@ def _write_body(out, em: Emitter, parts: DocumentParts, fnpage, setup) -> None:
             remaining -= 1
             if remaining:
                 out.write(SEPARATOR)
-    out.write("<w:p><w:pPr>%s</w:pPr></w:p></w:body></w:document>" % sect_pr(setup))
+    # The final paragraph ends the last table; the section properties of the (only) section
+    # follow it as the last child of w:body.  ECMA-376 Part 1 §17.6.17 defines this body-level
+    # w:sectPr as the properties of the document's final section, while a w:sectPr inside a
+    # paragraph's w:pPr (§17.6.18) marks the END of a section at that paragraph.  Writing it in
+    # the final paragraph (as 06 §6.2 shows) therefore left a further, empty last section with
+    # no properties of its own, which Word laid out on its default page (US Letter portrait) with
+    # the inherited header and footer -- the extra last page seen in Word (word-check/,
+    # 2026-12-12).  See QUESTIONS.md Q-8.
+    out.write("<w:p/>%s</w:body></w:document>" % sect_pr(setup))
