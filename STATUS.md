@@ -1,6 +1,6 @@
 # Status
 
-As of session 2 (2026-12-12). Specification: `clinify-cleanroom-spec` tag `spec-v1`.
+As of session 3 (2026-12-12). Specification: `clinify-cleanroom-spec` tag `spec-v1`.
 
 ## Done
 
@@ -13,6 +13,7 @@ As of session 2 (2026-12-12). Specification: `clinify-cleanroom-spec` tag `spec-
 | S4 | geometry fixtures (09 §9.3) and Word-PDF comparison, `examples/geometry.py`, usage in `examples/README.md` | `test_geometry.py` |
 | S5 | CI workflow (3.10–3.14, no-numpy job, slow job, licence job); `ci/licence_report.py`; Python 3.11 fix | CI on GitHub |
 | S6 | user documentation in `docs/` | snippets run by hand |
+| R3 (session 3) | review notes on session 2: first listing uses the `listing` case values; study placeholder `HLW-2208`; `paging.py` comment reworded | all 24 doc snippets run; full suite passes |
 
 Run: `python -m pytest` (all) or `python -m pytest -m "not slow"`. Tests find the specification's
 `inputs/` at `../clinify-cleanroom-spec` or `$CLINIFY_SPEC_DIR`, and skip those tests otherwise.

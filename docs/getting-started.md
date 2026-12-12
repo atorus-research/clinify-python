@@ -20,17 +20,22 @@ without it the same work is done in plain Python. The documents are identical ei
 import pandas as pd
 from clinify import clintable, write_clindoc
 
-ae = pd.read_csv("adae.csv", dtype=str, keep_default_na=False)
+# listing/data.csv is the adverse-event data of the `listing` case in the input pack
+dat = pd.read_csv("listing/data.csv", dtype=str, keep_default_na=False)
 
-listing = (
-    clintable(ae)
-    .clin_group_by("USUBJID")                  # a new page, with a label, for each subject
-    .clin_page_by(max_rows=20)                 # and at most 20 rows a page
-    .clin_column_headers(AETERM="Adverse Event", AESTDTC=["Dates", "Start"], AEENDTC=["Dates", "End"])
-    .clin_add_titles([("Protocol: XYZ-001", "Page {PAGE} of {NUMPAGES}"), "Listing 16.2.7", "Adverse Events"])
-    .clin_add_footnotes([("Source: ADAE", "Program: l_ae.py")])
+ct = (
+    clintable(dat)
+    .clin_group_by("USUBJID")              # each subject opens a fresh page under its own label
+    .clin_page_by(max_rows=20)             # long subjects continue, twenty rows at a time
+    .clin_column_headers(ARM=["Treatment", "Arm"], AETERM=["Adverse Event", "Term"],
+                         AESTDTC=["Dates", "Start"], AEENDTC=["Dates", "End"],
+                         AESEV="Severity", AESER="Serious", AEOUT="Outcome")
+    .clin_col_widths(ARM=.2, AETERM=.25, AESTDTC=.1, AEENDTC=.1, AESEV=.1, AESER=.08, AEOUT=.17)
+    .clin_add_titles([("Protocol: CDISCPILOT01", "Page {PAGE} of {NUMPAGES}"), "Listing 16.2.7",
+                      "Adverse Events"])
+    .clin_add_footnotes([("Source: ADAE", "Run: 2026-12-07")])
 )
-write_clindoc(listing, "l_ae.docx")
+write_clindoc(ct, "py_listing.docx")
 ```
 
 `clintable` accepts a pandas `DataFrame`, a polars `DataFrame` (a `LazyFrame` is collected first) or
@@ -102,7 +107,7 @@ with a group longer than a page.
 is a quick way to check a configuration before writing:
 
 ```python
-for p in listing.pages()[:3]:
+for p in ct.pages()[:3]:
     print(int(p.rows[0]), len(p.rows), p.columns, p.label, p.caption)   # first row, number of rows, ...
 ```
 
@@ -181,7 +186,7 @@ t = (t.clin_add_titles([("Protocol: CDISCPILOT01", "Page {PAGE} of {NUMPAGES}"),
   one for all: `"left"`, `"center"`, `"right"` (`"split"` is the only choice for two-part lines).
 - `{PAGE}` and `{NUMPAGES}` become Word's page-number fields in titles, footnotes and the footnote
   page, always. In the table body or header they stay as typed.
-- `tokens={"STUDY": "XYZ-001"}` replaces `{STUDY}` in the lines.
+- `tokens={"STUDY": "HLW-2208"}` replaces `{STUDY}` in the lines.
 - Titles and footnotes may also come from a data frame with columns `type` (`title`, `footnote`,
   `footnote_page`), `text1`, and optionally `text2` and `align`: `t.clin_add_titles(spec_df)` takes
   the title rows, `t.clin_add_footnotes(spec_df)` the footnote rows.
@@ -197,7 +202,7 @@ t = (t.clin_add_titles([("Protocol: CDISCPILOT01", "Page {PAGE} of {NUMPAGES}"),
 from clinify import clindoc, write_clindoc
 
 doc = (clindoc(t_demog, t_vitals)
-       .clin_add_titles(["Study XYZ-001", "Page {PAGE} of {NUMPAGES}"])
+       .clin_add_titles(["Study HLW-2208", "Page {PAGE} of {NUMPAGES}"])
        .clin_add_footnotes(["Source: ADSL, ADVS"]))
 write_clindoc(doc, "tables.docx")
 ```

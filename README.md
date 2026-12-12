@@ -37,7 +37,7 @@ from clinify import clintable, write_clindoc
 ct = (clintable(df)
       .clin_group_by("USUBJID")
       .clin_page_by(max_rows=20)
-      .clin_add_titles([("Protocol: XYZ", "Page {PAGE} of {NUMPAGES}"), "Listing 16.2.7"]))
+      .clin_add_titles([("Protocol: HLW-2208", "Page {PAGE} of {NUMPAGES}"), "Listing 16.2.7"]))
 write_clindoc(ct, "listing.docx")
 ```
 

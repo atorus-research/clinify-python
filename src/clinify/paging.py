@@ -21,7 +21,7 @@ class PlannedPage:
     table_index: int = 0
     alt_index: int = 0
 
-    def __eq__(self, other):  # arrays need an explicit comparison
+    def __eq__(self, other):  # rows may be a numpy array, whose == is element-wise, so compare by hand
         if not isinstance(other, PlannedPage):
             return NotImplemented
         return (

@@ -178,3 +178,49 @@ None. Q-4 and Q-5 answers implemented as given.
 With numpy (Python 3.13 and 3.11): 182 passed, 1 skipped (schema validation, no schemas here).
 Without numpy installed (Python 3.13, polars only): 127 passed, 30 skipped (the numpy branch of
 `vec_mode`, numpy/pandas adapter tests, the numpy-vs-plain comparisons, schema validation).
+
+## Session 3 — 2026-12-12 (scheduled run "clinify clean-room: implementation session 3 (review notes)")
+
+Scope: `REVIEW_NOTES.md`, "Session 2 changes", items 1–3.
+
+### Sources consulted
+
+- `CLEANROOM.md`, `STATUS.md`, `REVIEW_NOTES.md` (this repository).
+- `clinify-cleanroom-spec` (tag `spec-v1`): `spec/09-test-plan.md` §9.1 (the `listing` case program),
+  `inputs/cases/listing/program.R` and `data.csv`; the `demog` and `alt` case data (to run the
+  snippets). Nothing under `reviews/` or `tools/` was opened.
+- Python and pip documentation only as needed; no web access was used.
+
+### Packages installed or used
+
+pandas 3.0.5, numpy 2.5.3, pytest 9.1.1 (already present); polars 2.2.0 installed with pip so the
+polars snippet in `docs/examples.md` could run; the package installed editable (`pip install -e .`).
+
+### Knowledge used that is not from a listed source
+
+General Python only (a small `exec`-based runner for the Markdown code blocks). The study
+placeholder `HLW-2208` and the new comments are my own.
+
+### Work done
+
+1. `docs/getting-started.md`, "A first listing": now the `listing` case of 09 §9.1 in the spec's
+   call order — input `listing/data.csv`, variables `dat` and `ct`, the spec's column headers and
+   widths, titles (`Protocol: CDISCPILOT01`, `Listing 16.2.7`, `Adverse Events`), footnote
+   (`Source: ADAE`, `Run: 2026-12-07`) and output `py_listing.docx`; the input comment and the two
+   inline comments are newly written. The later `pages()` snippet uses `ct` accordingly.
+2. Study placeholder `XYZ-001` / `XYZ` replaced by `HLW-2208` in `docs/getting-started.md`
+   (`tokens=` example and the `clindoc` title) and in `README.md`'s quick start; no other occurrence.
+3. `src/clinify/paging.py`: the comment on `PlannedPage.__eq__` reworded. No code change.
+
+Snippet check: a runner (kept outside the repository) executes every ```` ```python ```` block of
+`docs/*.md` and `README.md` in order, one namespace per file, in a scratch folder holding copies of
+the three case data sets (also under the file names the worked examples use) and a prelude that
+defines the context tables the reference snippets assume (`t`, `t_demog`, `t_vitals`, `df`).
+All 24 blocks ran.
+
+Not changed (outside this session's scope): `docs/examples.md` §3 still uses its own file and
+variable names (`adae.csv`, `ae`, `l_ae`) for the `listing` case.
+
+### Outcome
+
+`python -m pytest`: 182 passed, 1 skipped (schema validation, no schemas here).
