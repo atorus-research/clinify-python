@@ -1,0 +1,44 @@
+alt: FAIL (12 pages; pdftotext version 26.03.0; pypdf 7.3.1)
+  page count: reference 11, got 12
+  page 1: words missing: '11'
+  page 1: words not in the reference: '12'
+  page 2: words missing: '11'
+  page 2: words not in the reference: '12'
+  page 2: rule #666666 from x 70.78 to 771.22 at top 131.80 not found; nearest differs by 0.75 pt
+  page 2: rule #666666 from x 70.78 to 771.22 at top 131.05 is not in the reference
+  page 3: words missing: '11'
+  page 3: words not in the reference: '12'
+  page 3: rule #666666 from x 71.03 to 771.48 at top 131.80 not found; nearest differs by 0.75 pt
+  page 3: rule #666666 from x 70.78 to 771.23 at top 131.05 is not in the reference
+  page 4: words missing: '11'
+  page 4: words not in the reference: '12'
+  page 4: rule #666666 from x 70.78 to 771.22 at top 131.80 not found; nearest differs by 0.75 pt
+  page 4: rule #666666 from x 70.78 to 771.22 at top 131.05 is not in the reference
+  page 5: words missing: '11'
+  page 5: words not in the reference: '12'
+  page 5: rule #666666 from x 71.03 to 771.48 at top 131.80 not found; nearest differs by 0.75 pt
+  page 5: rule #666666 from x 70.78 to 771.23 at top 131.05 is not in the reference
+  page 6: words missing: '11'
+  page 6: words not in the reference: '12'
+  page 6: rule #666666 from x 70.78 to 771.22 at top 131.80 not found; nearest differs by 0.75 pt
+  page 6: rule #666666 from x 70.78 to 771.22 at top 131.05 is not in the reference
+  page 7: words missing: '11'
+  page 7: words not in the reference: '12'
+  page 7: rule #666666 from x 71.03 to 771.48 at top 131.80 not found; nearest differs by 0.75 pt
+  page 7: rule #666666 from x 70.78 to 771.23 at top 131.05 is not in the reference
+  page 8: words missing: '11'
+  page 8: words not in the reference: '12'
+  page 8: rule #666666 from x 70.78 to 771.22 at top 131.80 not found; nearest differs by 0.75 pt
+  page 8: rule #666666 from x 70.78 to 771.22 at top 131.05 is not in the reference
+  page 9: words missing: '11'
+  page 9: words not in the reference: '12'
+  page 9: rule #666666 from x 71.03 to 771.48 at top 131.80 not found; nearest differs by 0.75 pt
+  page 9: rule #666666 from x 70.78 to 771.23 at top 131.05 is not in the reference
+  page 10: words missing: '11'
+  page 10: words not in the reference: '12'
+  page 10: rule #666666 from x 70.78 to 771.22 at top 131.80 not found; nearest differs by 0.75 pt
+  page 10: rule #666666 from x 70.78 to 771.22 at top 131.05 is not in the reference
+  page 11: words missing: '11'
+  page 11: words not in the reference: '12'
+  page 11: rule #666666 from x 71.03 to 771.48 at top 131.80 not found; nearest differs by 0.75 pt
+  page 11: rule #666666 from x 70.78 to 771.23 at top 131.05 is not in the reference

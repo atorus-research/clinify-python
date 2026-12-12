@@ -1,0 +1,16 @@
+{
+ "case": "demog",
+ "pdf": "py_demog.pdf",
+ "tools": {
+  "words": "pdftotext version 26.03.0",
+  "rules": "pypdf 7.3.1"
+ },
+ "passed": false,
+ "differences": [
+  "page count: reference 1, got 2",
+  "page 1: words missing: '1'",
+  "page 1: words not in the reference: '2'",
+  "page 1: rule #666666 from x 71.53 to 770.48 at top 131.55 not found; nearest differs by 1.00 pt",
+  "page 1: rule #666666 from x 71.53 to 770.48 at top 130.55 is not in the reference"
+ ]
+}
