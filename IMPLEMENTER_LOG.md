@@ -224,3 +224,47 @@ variable names (`adae.csv`, `ae`, `l_ae`) for the `listing` case.
 ### Outcome
 
 `python -m pytest`: 182 passed, 1 skipped (schema validation, no schemas here).
+
+## Session 4 (2026-12-12): review follow-up on `docs/examples.md`
+
+### Sources consulted
+
+- `CLEANROOM.md`, `STATUS.md`, `REVIEW_NOTES.md` ("Session 3 follow-up") in this repository.
+- `clinify-cleanroom-spec` (tag `spec-v1`): `PROCESS.md`; `spec/09-test-plan.md` §9.1 (the three case
+  programs); `inputs/cases/listing/program.R`; the three case `data.csv` files (to run the snippets).
+  Nothing under `reviews/` or `tools/` was opened. No web access.
+
+### Packages installed or used
+
+pandas 3.0.5, numpy 2.5.3, pytest (present); polars 2.2.0 and the package (`pip install -e .`)
+installed with pip in this fresh container.
+
+### Knowledge used that is not from a listed source
+
+General Python only (the `exec`-based Markdown block runner, rewritten in the scratch area).
+
+### Work done
+
+All three worked examples in `docs/examples.md` now use the names of 09 §9.1 instead of names of
+their own; no new placeholders were needed:
+
+- `write_case(x, path)` (parameter as in §9.1).
+- `demog`: input `demog/data.csv`, variable `ct`, footnote `Program: t_demog.R` (the reference
+  value), output `py_demog.docx`.
+- `alt`: input `alt/data.csv`, variables `alt` and `ct2`, output `py_alt.docx`.
+- `listing` (review item 1, lines 134-149 and 164): input `listing/data.csv`, variables `dat` and
+  `ct`, output `py_listing.docx`; the polars line reads `listing/data.csv` into `dat`.
+
+Snippet check: every ```` ```python ```` block of `docs/*.md` and `README.md` (23 blocks; the
+session 3 entry's "24" appears to have been a miscount, as no block was added or removed since) ran
+without error, one namespace per file, in a scratch folder holding the case data under
+`demog/`, `alt/`, `listing/`, with a prelude defining the context tables the reference snippets
+assume.
+
+Not changed (outside this follow-up's scope): `docs/getting-started.md:179` still uses the footnote
+`Program: t_demog.py`, and `README.md` and `docs/getting-started.md` keep their own names
+(`df`, `listing.docx`, `t_demog`, `t_vitals`, `tables.docx`) in reference snippets.
+
+### Outcome
+
+`python -m pytest`: 182 passed, 1 skipped (schema validation, no schemas here).

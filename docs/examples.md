@@ -19,9 +19,9 @@ CASE_PAGE = PageSetup(
     header=705, footer=705,
 )
 
-def write_case(table, path):
+def write_case(x, path):
     with clinify.options.using(docx=CASE_PAGE):
-        write_clindoc(table, path)
+        write_clindoc(x, path)
 ```
 
 (A twip is 1/20 of a point; 1440 twips make an inch. `PageSetup.a4()` gives A4 landscape with the
@@ -43,10 +43,10 @@ Sex n (%),n,65 (24.2%), 7 (79.5%),69 (10.2%),0
 ```python
 import pandas as pd
 
-dat = pd.read_csv("demog.csv", dtype=str, keep_default_na=False)
+dat = pd.read_csv("demog/data.csv", dtype=str, keep_default_na=False)
 centred = Look(align="center")
 
-demog = (
+ct = (
     clintable(dat)
     .clin_auto_page("grp", drop=True)
     .clin_group_pad("row_label1", when="notempty")
@@ -62,12 +62,12 @@ demog = (
     .clin_add_titles([("Protocol: CDISCPILOT01", "Page {PAGE} of {NUMPAGES}"),
                       "Table 14-2.01",
                       "Summary of Demographic and Baseline Characteristics"])
-    .clin_add_footnotes([("Source: ADSL", "Program: t_demog.py")])
+    .clin_add_footnotes([("Source: ADSL", "Program: t_demog.R")])
     .clin_part_style(header=centred)
     .clin_column_style(pbo=centred, low=centred, high=centred)
     .clin_table_align("center")
 )
-write_case(demog, "t_demog.docx")
+write_case(ct, "py_demog.docx")
 ```
 
 What each step does:
@@ -96,9 +96,9 @@ Forty rows of a listing with more columns than one page holds comfortably: key c
 `name`, data columns `a`–`e`, a group column `grp` and a caption column `cap`.
 
 ```python
-alt = pd.read_csv("alt.csv", dtype=str, keep_default_na=False)   # ids stay "000", "001", ...
+alt = pd.read_csv("alt/data.csv", dtype=str, keep_default_na=False)   # ids stay "000", "001", ...
 
-listing = (
+ct2 = (
     clintable(alt)
     .clin_page_by(max_rows=12)
     .clin_group_by("grp", caption_by="cap")
@@ -110,7 +110,7 @@ listing = (
     .clin_add_footnote_page(["Footnote page line 1", ("Left", "Right")])
     .clin_table_align("center")
 )
-write_case(listing, "l_alt.docx")
+write_case(ct2, "py_alt.docx")
 ```
 
 - Rows are cut into pages of at most 12, starting afresh wherever `grp` or `cap` changes. With
@@ -131,10 +131,10 @@ write_case(listing, "l_alt.docx")
 500 adverse events for 20 subjects, 25 events each, over 40 pages.
 
 ```python
-ae = pd.read_csv("adae.csv", dtype=str, keep_default_na=False)
+dat = pd.read_csv("listing/data.csv", dtype=str, keep_default_na=False)
 
-l_ae = (
-    clintable(ae)
+ct = (
+    clintable(dat)
     .clin_group_by("USUBJID")
     .clin_page_by(max_rows=20)
     .clin_column_headers(ARM=["Treatment", "Arm"], AETERM=["Adverse Event", "Term"],
@@ -146,7 +146,7 @@ l_ae = (
     .clin_add_footnotes([("Source: ADAE", "Run: 2026-12-07")])
     .clin_table_align("center")
 )
-write_case(l_ae, "l_ae.docx")
+write_case(ct, "py_listing.docx")
 ```
 
 - Each subject starts a new page with the subject's ID as the group label; with at most 20 rows a
@@ -161,5 +161,5 @@ file differs):
 
 ```python
 import polars as pl
-ae = pl.read_csv("adae.csv", infer_schema_length=0)   # every column as text
+dat = pl.read_csv("listing/data.csv", infer_schema_length=0)   # every column as text
 ```
