@@ -1,6 +1,6 @@
 # clinify (Python)
 
-Clinical tables and listings for Microsoft Word, for Python.
+Write paginated clinical study tables and listings to Word .docx files from Python.
 
 This library is being written under a clean-room process: it is implemented only from an
 independent specification (`atorus-research/clinify-cleanroom-spec`, tag `spec-v1`), the input pack

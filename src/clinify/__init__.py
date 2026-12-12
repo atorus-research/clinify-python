@@ -1,4 +1,4 @@
-"""clinify: clinical tables and listings for Microsoft Word.
+"""clinify: write paginated clinical study tables and listings to Word .docx files.
 
 Implemented from the clean-room specification (``atorus-research/clinify-cleanroom-spec``,
 tag ``spec-v1``).  Every ``clin_*`` function that takes a table first is also a method of

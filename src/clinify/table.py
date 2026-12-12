@@ -196,7 +196,10 @@ def _check_cols(x: ClinTable, cols, what: str = "column") -> None:
 
 def _check_when(when) -> str:
     if when not in WHEN:
-        raise ValueError("when must be 'change' or 'notempty'; got %r" % (when,))
+        raise ValueError(
+            "a new group starts either when the value changes ('change') or at every non-empty "
+            "value ('notempty'); %r is neither" % (when,)
+        )
     return when
 
 
@@ -432,9 +435,9 @@ def clin_row_height(
     _check_table(x)
     cur = x._spec.pitch
     if rule is not None and rule not in ("atleast", "exact", "auto"):
-        raise ValueError("rule must be 'atleast', 'exact' or 'auto'; got %r" % (rule,))
+        raise ValueError("unknown row height rule %r: use 'atleast', 'exact' or 'auto'" % (rule,))
     if unit is not None and unit not in _UNITS:
-        raise ValueError("unit must be one of %s; got %r" % (tuple(_UNITS), unit))
+        raise ValueError("unknown unit %r: choose from %s" % (unit, ", ".join(repr(u) for u in _UNITS)))
     eff_unit = unit or cur.unit or "pt"
     factor = _UNITS[eff_unit]
     vals = {}

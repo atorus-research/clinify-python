@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "clinify"
 version = "0.1.0.dev0"
-description = "Clinical tables and listings for Microsoft Word"
+description = "Write paginated clinical study tables and listings to Word .docx files"
 readme = "README.md"
 license = "Apache-2.0"
 requires-python = ">=3.10"
