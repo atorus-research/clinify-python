@@ -60,3 +60,121 @@ in multi-table documents, what `clinify_*_default` resets, mixed 2/3-part title 
 ### Outcome
 
 Milestones M1–M5 completed; 133 tests pass, 1 skipped (schema validation). See `STATUS.md`.
+
+## Session 2 — 2026-12-12 (scheduled run "clinify clean-room: implementation session 2")
+
+Role: Implementer, following `clinify-cleanroom-spec/PROCESS.md` (tag `spec-v1`, commit `9d51cba`,
+identical to `main`). Work items S1–S6 of the session brief, each committed and pushed to `main`.
+
+### Sources consulted
+
+| Source | What for |
+|---|---|
+| `clinify-python/QUESTIONS.md` (maintainer answers to Q-1…Q-7), `REVIEW_NOTES.md`, `STATUS.md`, this log | S1, S2 |
+| `clinify-cleanroom-spec/PROCESS.md`, `reviews/README.md` (only; no `for-author-*.md` file was needed) | rules of the role |
+| `spec/01-public-api.md`, `02-appearance-api.md` (whole) | S6 documentation |
+| `spec/03` §3.2/§3.4, `04` §4.2/§4.6–4.9, `08` (numpy mentions) | S1: where numpy is used and what must stay vectorised |
+| `spec/05` §5.2–5.3, `06` §6.7/§6.12/§6.13, `07` | S4 extraction method; S6 caveats and preview |
+| `spec/09` §9.3–9.6 | S3–S5 (fixture format, tolerances, CI, licence report) |
+| `inputs/requirements.md` (Python 3.10+, licences), `inputs/cases/README.md`, `*/program.R`, `*/data.csv` | S5 Python versions; S6 worked examples |
+| `inputs/cases/*/r-clinify-word.pdf` | S4: geometry fixtures extracted from them |
+| ECMA-376 Part 4 schemas | **not fetched**: `ecma-international.org` is still blocked (proxy 403). The schema test was rewritten to work with the coordinator's unmodified folder (see below) and checked on a synthetic schema set |
+| XML 1.0 Recommendation (as recalled): `xml:space` takes `default` or `preserve`; `xml:lang`; XML Base `xml:base`; `xml:id` | S3: the small local declaration of the `xml:` attributes used to resolve the Part 4 schemas' location-less import |
+| Python documentation (as recalled): `dataclasses` (3.11 rejects unhashable field defaults), `numbers.Integral`, `importlib.metadata`, `importlib.util.find_spec`, `contextvars`, `subprocess`, `argparse` | S1, S5, Python 3.11 fix |
+| lxml documentation (as recalled): `etree.Resolver`, `resolve_string`, `XMLParser(no_network=True)`, `XMLSchema` | S3 |
+| pypdf documentation (as recalled): `PdfReader`, `ContentStream(...).operations` | S4 |
+| polars and numpy APIs (as recalled, checked by running them) | S1 adapters and both branches |
+| GitHub Actions documentation (as recalled): `actions/checkout@v4`, `actions/setup-python@v5`, `actions/upload-artifact@v4`, `$GITHUB_STEP_SUMMARY`, secrets in `env` | S5 |
+| PDF content-stream operators (general knowledge of the PDF format: `re`, `f`, `S`, `m`, `l`, `w`, `cm`, `q`/`Q`, `g`/`rg`/`k`, `Tf`, `Tj`/`TJ`, `Do`) | S4 rule and font extraction |
+
+Not read: `reviews/counsel/`, any `reviews/` file other than `README.md`, `tools/`, any other
+repository, any table-formatting or Word-writing library, the R packages named in PROCESS.md, the
+earlier port. R was not run.
+
+### Packages installed or used
+
+| Package / tool | Version | Licence | Use |
+|---|---|---|---|
+| polars (+ `polars-runtime-32`) | 2.2.0 (reinstalled with pip; fresh container) | MIT | optional runtime; tests |
+| numpy, pandas, pytest, lxml, pypdf | as in session 1 (pre-installed) | BSD-3 / BSD-3 / MIT / BSD-3 / BSD-3 | tests |
+| A Python 3.13 venv **without numpy** (made with `uv`): polars 2.2.0, pytest 9.2.0, pluggy 1.7.0 (MIT), iniconfig 2.3.1 (MIT), packaging 26.4 (Apache-2.0 OR BSD-2-Clause), pygments 2.21.0 (BSD-2-Clause) | | | no-numpy tests and timings |
+| A Python 3.11 venv (made with `uv`): pandas 3.1.2, numpy 2.4.6, polars 2.2.0, pytest 9.2.0, lxml 6.2.1, pypdf 7.3.1, python-dateutil 4.0.0 (Apache-2.0/BSD-3), tzdata 2026.6 (Apache-2.0) | | | reproducing the CI failure on 3.11 |
+| uv | 0.11.32 (pre-installed) | MIT OR Apache-2.0 | creating the venvs only |
+| poppler `pdftotext` | 24.02.0 (pre-installed) | GPL (tool, not a dependency; called as a program) | S4 word extraction, as 09 §9.3 prescribes |
+| LibreOffice | 24.2.7.2 (pre-installed) | MPL-2.0 (tool, not a dependency) | rendering our case documents to check the comparison script |
+
+No new runtime dependency. CI installs only the packages above (`ci/dependency-licences.md`).
+
+### Knowledge used that is not from a listed source
+
+- That Python 3.11's `dataclasses` rejects unhashable defaults and that `MappingProxyType` is
+  unhashable there (diagnosed from the CI log, fixed with `default_factory`).
+- That numpy registers its integer scalar types as `numbers.Integral` (used for type tests without
+  importing numpy).
+- That libxml2 cannot resolve an `xs:import` without `schemaLocation` and that an lxml resolver sees
+  every schema location loaded through the parser (checked with a synthetic schema set).
+- The PDF content-stream operators listed above (general PDF knowledge); that LibreOffice strokes
+  table borders while the reference PDFs fill thin rectangles (observed).
+- No knowledge of any table-formatting library was used.
+
+### Work done
+
+- **S1.** Q-1, Q-2, Q-3, Q-6, Q-7: markers replaced by comments citing the confirmed answers. **Q-4**:
+  new `clinify/_vec.py` with a numpy branch and a plain-Python branch for every flag/index operation
+  (break flags, group starts, forward-filled labels, row ranges); `paging`, `frames` (polars adapter,
+  coerced comparisons) and `render/grid` use it; page rows are an int64 array with numpy, else a
+  `range`; numpy moved from `dependencies` to the extras (`numpy`, `all`). `CLINIFY_NO_NUMPY=1` or
+  `_vec.use_numpy(False)` forces the fallback. Tests: a `vec_mode` fixture runs pagination parity
+  and case plans in both branches; `tests/test_without_numpy.py` checks that the three cases (pandas
+  and polars input) give byte-identical parts (except `docProps/core.xml`) and identical previews in
+  both branches, and that a child interpreter in which `import numpy` fails writes byte-identical
+  documents and never loads numpy; test modules fall back to polars when pandas is absent. **Q-5**:
+  `DocSpec.pitch` — one wrapped table keeps its pitches; a document of several tables uses
+  `PitchSpec()` (library defaults) for its own titles and footnotes, in the writer and the preview;
+  test `test_clindoc_titles_use_default_pitches`.
+- **S2.** Package description (pyproject, package docstring, README) and the `when`, row-height
+  `rule` and `unit` messages reworded; behaviour unchanged.
+- **S3.** `tests/test_schema.py`: `SchemaLoader` compiles schemas offline from an unmodified folder,
+  pointing location-less `xml:` imports at a local declaration, in memory only. Every XML part
+  written is matched to a schema by root namespace; `word/*.xml` must validate against `wml.xsd`.
+  The package parts (`[Content_Types].xml`, `*.rels`, `docProps/core.xml`) are defined in ECMA-376
+  **Part 2** (OPC), not Part 4, so with the Part 4 folder alone they are listed as not validated;
+  `CLINIFY_OOXML_SCHEMAS` accepts several folders (`os.pathsep`) so the Part 2 schemas can be added.
+  If a non-WordprocessingML schema cannot be compiled offline (for example one that imports remote
+  Dublin Core schemas), the test warns and lists the part instead of failing. A loader test on a
+  synthetic schema set always runs and reproduces the coordinator's failure without the fix.
+- **S4.** `examples/geometry.py` (`extract`, `compare`; also `python -m examples.geometry`) and
+  `tests/fixtures/geometry/{demog,alt,listing}.json` (1/11/40 pages; 170/674/5786 words;
+  22/172/1320 rule segments; SHA-256 of each source PDF recorded). Segments of one rule are joined
+  before comparison. Sanity check against LibreOffice renderings of our documents: `demog` and
+  `listing` match every word and rule within 0.5 pt (only the font differs: LibreOffice substitutes
+  Liberation Mono); `alt` shows the known exact-row difference. `examples/README.md` documents the
+  Word procedure.
+- **S5.** `.github/workflows/ci.yml` (Python 3.10–3.14 not-slow; no-numpy job with polars only;
+  slow job; licence job), `ci/licence_report.py` (standard library only), snapshot
+  `ci/dependency-licences.md`. The first CI run found a Python 3.11 incompatibility from session 1
+  (mapping defaults); fixed. Linearity test now fits time = a + b·pages (09 §9.5).
+- **S6.** `docs/`: README, getting started, worked examples, appearance, options, caveats. Every
+  code snippet was run.
+
+### Timings (this sandbox; `write_clindoc` to memory, best of 3, no tracemalloc)
+
+| Data | numpy | 10,000 rows / 800 pages | 10,000 pages |
+|---|---|---|---|
+| pandas | yes | 0.192 s | 0.437 s |
+| polars | yes | 0.185 s | 0.431 s |
+| polars | forced off (`CLINIFY_NO_NUMPY=1`) | 0.207 s | 0.472 s |
+| polars | not installed (venv) | 0.187 s | 0.423 s |
+
+Budgets (08 §8.6): 5 s for both; met with and without numpy. Peak traced memory for 10,000 rows:
+4.5 MB with numpy, 8.4 MB without. Linearity fit with numpy: b = 0.045 ms/page, residuals ≤ 1.5 %.
+
+### Questions raised
+
+None. Q-4 and Q-5 answers implemented as given.
+
+### Outcome
+
+With numpy (Python 3.13 and 3.11): 182 passed, 1 skipped (schema validation, no schemas here).
+Without numpy installed (Python 3.13, polars only): 127 passed, 30 skipped (the numpy branch of
+`vec_mode`, numpy/pandas adapter tests, the numpy-vs-plain comparisons, schema validation).

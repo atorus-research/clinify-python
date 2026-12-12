@@ -1,51 +1,53 @@
 # Status
 
-As of session 1 (2026-12-12). Specification: `clinify-cleanroom-spec` tag `spec-v1`.
+As of session 2 (2026-12-12). Specification: `clinify-cleanroom-spec` tag `spec-v1`.
 
 ## Done
 
-| Milestone | Content | Tests |
+| Item | Content | Tests |
 |---|---|---|
-| M1 | `pyproject.toml` (src layout, package `clinify`, pytest config); table model (`TableSpec` and sub-specs, immutable `ClinTable`/`ClinDoc`); pandas, polars and numpy adapters; value-to-text table of 01 §2.1 | `test_frames.py` |
-| M2 | Pagination engine (04): all 13 non-error scenarios of `r_pagination.json` reproduced exactly; `r2_max`/`r3_max` page one row each (Q1); case plans 1 / 10 / 40 | `test_pagination_parity.py`, `test_case_plans.py` |
-| M3 | All functions of 01 and 02: `clin_*`, titles/footnotes (lists, data-frame specs, tokens, `ft`), `clindoc`, options registry with `using`, `PageSetup`, `Look`/`Rule`/`HouseStyle`, part/column/row styles, rules by position, house style | `test_api.py`, `test_appearance.py` |
-| M4 | Grid building (03 §3.5, 05) and streaming DOCX writer (06): fixed parts, `document.xml` streamed through `ZipFile.open(..., force_zip64=True)`, atomic writes, page-number fields, footnote page first, header/footer title tables, calibration constants in `defaults.py` | `test_docx.py` (09 §9.2 structure items, polars byte-identical, Q20 page numbers, multi-table) |
-| M5 | Case programs (`tests/cases/`), `examples/run_cases.py` writing into `examples/out/` (page counts 1, 11, 40; also checked through LibreOffice when present), HTML preview (07), performance tests (08) | `test_preview.py`, `test_performance.py` (marked `slow`) |
+| M1–M5 (session 1) | table model and adapters; pagination (04) with R parity; public and appearance API (01, 02); grid and streaming DOCX writer (05, 06); HTML preview (07); case programs and runner; performance tests (08) | `test_frames`, `test_pagination_parity`, `test_case_plans`, `test_api`, `test_appearance`, `test_docx`, `test_preview`, `test_performance` |
+| S1 | maintainer answers: Q-1/2/3/6/7 confirmed (markers now cite them); **Q-4 numpy optional** (`clinify/_vec.py`, both branches, numpy an extra); **Q-5** document titles use default pitches | `vec_mode` fixture, `test_without_numpy.py`, `test_docx.py::test_clindoc_titles_use_default_pitches` |
+| S2 | review notes: description and three messages reworded | — |
+| S3 | schema test works on an unmodified Part 4 folder (local `xml:` declaration, offline); all XML parts matched by namespace | `test_schema.py` (loader test always runs; validation skipped without `CLINIFY_OOXML_SCHEMAS`) |
+| S4 | geometry fixtures (09 §9.3) and Word-PDF comparison, `examples/geometry.py`, usage in `examples/README.md` | `test_geometry.py` |
+| S5 | CI workflow (3.10–3.14, no-numpy job, slow job, licence job); `ci/licence_report.py`; Python 3.11 fix | CI on GitHub |
+| S6 | user documentation in `docs/` | snippets run by hand |
 
 Run: `python -m pytest` (all) or `python -m pytest -m "not slow"`. Tests find the specification's
 `inputs/` at `../clinify-cleanroom-spec` or `$CLINIFY_SPEC_DIR`, and skip those tests otherwise.
+Results here: with numpy 182 passed, 1 skipped; without numpy (polars only) 127 passed, 30 skipped.
 
-Measured on this sandbox: 10,000-row listing (800 pages) 0.24 s; 10,000 pages 0.56 s; peak traced
-memory 4.6 MB.
-
-Indicative geometry: with LibreOffice rendering, every word of `demog` and `listing` pages 1–2 is
-within 0.5 pt of the reference PDF. `alt` differs because LibreOffice does not add the bottom cell
-margin to exact-height rows as Word does ([MS-OI29500] 2.1.180 d, which spec 05 §5.5.3 relies on), so
-it is not a measure of Word output.
+Timings (10,000 rows / 800 pages; 10,000 pages): 0.19 s / 0.44 s with numpy, 0.19 s / 0.42 s
+without (budget 5 s each). Details in `IMPLEMENTER_LOG.md`.
 
 ## Next (in order)
 
-1. **Word checks (09 §9.4)** need Microsoft Word on macOS and Windows: open the three documents in
-   `examples/out/` (no repair prompt), export to PDF, compare with the reference PDFs; run
-   verification items V1–V6 and record results here and in `IMPLEMENTER_LOG.md`. Adjust only the
-   calibration constants in `src/clinify/defaults.py` (05 §5.9).
-2. **Schema validation**: obtain ECMA-376 Part 4 `OfficeOpenXML-XMLSchema-Transitional.zip` (the
-   sandbox could not reach ecma-international.org), extract it, set `CLINIFY_OOXML_SCHEMAS`, and run
-   `tests/test_schema.py`; fix any ordering or attribute errors it reports.
-3. **Geometry fixtures (09 §9.3)**: a helper that extracts words and rule rectangles from the case
-   PDFs into `tests/fixtures/geometry/*.json`, and a comparison for Word-exported PDFs.
-4. CI workflow (tests on every commit, `slow` separately) and a dependency-licence report (09 §9.6).
-5. User documentation, including the `clin_auto_page` caveat of 06 §6.7 (a group longer than a page
-   is divided where Word decides).
-6. Answers to Q-1…Q-7 (`QUESTIONS.md`): update the code at each `# Q-n` marker.
+1. **Schema validation** (coordinator, locally): extract `OfficeOpenXML-XMLSchema-Transitional.zip`
+   unmodified, set `CLINIFY_OOXML_SCHEMAS` (optionally add the Part 2 OPC schema folder, separated
+   by `os.pathsep`), run `python -m pytest tests/test_schema.py -s`; the output lists any part that
+   had no schema.
+2. **Word checks (09 §9.4)** on macOS and Windows Word: `python examples/run_cases.py`; open each
+   document (no repair prompt), export to PDF, then
+   `python examples/geometry.py compare <case> <pdf>` for each case (see `examples/README.md`).
+   Run V1–V6 and record the results here and in `IMPLEMENTER_LOG.md`. Adjust only the calibration
+   constants in `src/clinify/defaults.py` (05 §5.9).
+3. **CI inputs**: add a read-only token for `atorus-research/clinify-cleanroom-spec` as the
+   repository secret `SPEC_REPO_TOKEN`. Without it, CI skips every test that needs the input pack
+   (cases, parity fixtures, reference PDFs); the other tests run.
 
 ## Known gaps and notes
 
 - Not yet verified in Microsoft Word: everything in 09 §9.4 (V1–V6), including the header/footer
   tables without a trailing paragraph (V4) and `w:keepNext` row keeping (V2).
+- Schema validation has not been run in this sandbox (ECMA site blocked); the loader is tested on a
+  synthetic schema set only.
+- Geometry comparison has been exercised against LibreOffice renderings only (words and rules of
+  `demog` and `listing` within 0.5 pt); Word-exported PDFs are still to come.
 - The HTML preview of three `listing` pages is about 114 kB, larger than the ~60 kB estimate in
   07 §7.3, because every cell carries inline styles as 07 §7.2 requires.
-- The linearity test (`test_performance.py::test_linearity`) compares per-page times and can be
-  noisy on a busy machine; `CLINIFY_PERF_FACTOR` (default 2) scales all budgets.
+- The performance tests time with `tracemalloc` running for the memory check, so the 10,000-row
+  time printed there (~1 s) is higher than the untraced figure; `CLINIFY_PERF_FACTOR` (default 2)
+  scales all budgets, which are asserted only with numpy.
 - `docProps/core.xml` carries the current UTC time, so whole packages are not byte-reproducible;
-  `document.xml` and the other parts are.
+  every other part is.
