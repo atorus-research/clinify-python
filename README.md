@@ -21,6 +21,11 @@ pip install "clinify[polars]"         # polars, plain Python (no numpy)
 
 The documents written are the same with or without numpy.
 
+## Documentation
+
+The user guide is in [`docs/`](docs/README.md): getting started, worked examples, the appearance API,
+options, and caveats.
+
 ## Status
 
 Work in progress; see `STATUS.md`. Quick start:
