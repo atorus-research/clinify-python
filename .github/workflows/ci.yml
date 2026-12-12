@@ -1,0 +1,135 @@
+# Tests on every push and pull request (spec 09 §9.2, §9.5, §9.6).
+#
+# Most tests read the specification's input pack (inputs/: case data, reference PDFs, pagination
+# fixtures) from the clean-room specification repository. If that repository is private, add a
+# read-only token for it as the secret SPEC_REPO_TOKEN; without it those tests are skipped and
+# the rest still run.
+
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  SPEC_REPO: atorus-research/clinify-cleanroom-spec
+  SPEC_REF: spec-v1
+  CLINIFY_SPEC_DIR: ${{ github.workspace }}/clinify-cleanroom-spec
+  PIP_DISABLE_PIP_VERSION_CHECK: "1"
+
+jobs:
+  test:
+    name: tests (Python ${{ matrix.python }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.10", "3.11", "3.12", "3.13", "3.14"]
+    env:
+      HAVE_SPEC_TOKEN: ${{ secrets.SPEC_REPO_TOKEN != '' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: clinify-python
+      - name: Check out the specification inputs
+        if: env.HAVE_SPEC_TOKEN == 'true'
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ env.SPEC_REPO }}
+          ref: ${{ env.SPEC_REF }}
+          token: ${{ secrets.SPEC_REPO_TOKEN }}
+          path: clinify-cleanroom-spec
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+          allow-prereleases: true
+      - name: Install
+        working-directory: clinify-python
+        run: python -m pip install -e ".[pandas,polars,numpy]" pytest lxml pypdf
+      - name: Tests (not slow)
+        working-directory: clinify-python
+        run: python -m pytest -m "not slow" -ra
+
+  no-numpy:
+    name: tests without numpy (polars only)
+    runs-on: ubuntu-latest
+    env:
+      HAVE_SPEC_TOKEN: ${{ secrets.SPEC_REPO_TOKEN != '' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: clinify-python
+      - name: Check out the specification inputs
+        if: env.HAVE_SPEC_TOKEN == 'true'
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ env.SPEC_REPO }}
+          ref: ${{ env.SPEC_REF }}
+          token: ${{ secrets.SPEC_REPO_TOKEN }}
+          path: clinify-cleanroom-spec
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install (no numpy, no pandas)
+        working-directory: clinify-python
+        run: python -m pip install -e ".[polars]" pytest
+      - name: Confirm numpy is absent
+        run: python -c "import importlib.util, sys; sys.exit(importlib.util.find_spec('numpy') is not None)"
+      - name: Tests (not slow)
+        working-directory: clinify-python
+        run: python -m pytest -m "not slow" -ra
+      - name: Timings without numpy (budgets not asserted; printed for the log)
+        working-directory: clinify-python
+        run: python -m pytest -m slow -s -q
+
+  slow:
+    name: performance (slow)
+    runs-on: ubuntu-latest
+    env:
+      HAVE_SPEC_TOKEN: ${{ secrets.SPEC_REPO_TOKEN != '' }}
+      CLINIFY_PERF_FACTOR: "2"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: clinify-python
+      - name: Check out the specification inputs
+        if: env.HAVE_SPEC_TOKEN == 'true'
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ env.SPEC_REPO }}
+          ref: ${{ env.SPEC_REF }}
+          token: ${{ secrets.SPEC_REPO_TOKEN }}
+          path: clinify-cleanroom-spec
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install
+        working-directory: clinify-python
+        run: python -m pip install -e ".[pandas,polars,numpy]" pytest
+      - name: Performance tests
+        working-directory: clinify-python
+        run: python -m pytest -m slow -s -ra
+
+  licences:
+    name: dependency licences
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install everything clinify can use
+        run: python -m pip install -e ".[all]" pytest lxml pypdf
+      - name: Licence report (fails on a non-permissive licence)
+        run: python ci/licence_report.py --out dependency-licences.md
+      - name: Show report
+        if: always()
+        run: cat dependency-licences.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dependency-licences
+          path: dependency-licences.md

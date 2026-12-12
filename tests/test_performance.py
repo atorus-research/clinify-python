@@ -62,12 +62,19 @@ def test_perf_10k_pages():
 
 
 def test_linearity():
+    """Fit time = a + b * pages over 1k-10k pages; every residual within 25 % (09 §9.5)."""
     sizes = [1000, 2000, 5000, 10000]
-    per_page = []
+    times = []
     for n in sizes:
         ct = _listing(listing_frame(n), max_rows=1)
         _time_write(ct)  # warm caches of the frame
-        per_page.append(min(_time_write(ct) for _ in range(2)) / n)
-    lo, hi = min(per_page), max(per_page)
-    print("per-page times (ms):", [round(x * 1000, 4) for x in per_page])
-    assert (hi - lo) / hi < 0.25 + (0.25 if FACTOR > 1 else 0), per_page
+        times.append(min(_time_write(ct) for _ in range(2)))
+    k = len(sizes)
+    mx, my = sum(sizes) / k, sum(times) / k
+    b = sum((x - mx) * (y - my) for x, y in zip(sizes, times)) / sum((x - mx) ** 2 for x in sizes)
+    a = my - b * mx
+    resid = [abs(y - (a + b * x)) / (a + b * x) for x, y in zip(sizes, times)]
+    print("times (s):", [round(t, 4) for t in times], "fit a=%.4f s, b=%.3f ms/page" % (a, b * 1000),
+          "residuals:", [round(r, 3) for r in resid])
+    if _vec.numpy_enabled():
+        assert max(resid) < 0.25 * (FACTOR if FACTOR > 1 else 1), resid

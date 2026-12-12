@@ -48,7 +48,8 @@ def test_fixture_matches_reference_pdf(case, inputs_dir):
 def test_extraction_reproduces_fixture(case, inputs_dir):
     name, ref = case
     got = G.extract(inputs_dir / "cases" / name / "r-clinify-word.pdf")
-    assert got["pages"] == ref["pages"]
+    # other poppler or pypdf versions may round differently; the fixture must still compare equal
+    assert G.compare(ref, got, tol=0.05) == []
 
 
 def test_self_comparison_passes(case):
