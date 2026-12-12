@@ -18,6 +18,11 @@ _UNITS = {"pt": 1.0, "in": 72.0, "cm": 72 / 2.54, "mm": 72 / 25.4}
 _EMPTY: Mapping = MappingProxyType({})
 
 
+def _no_entries() -> Mapping:
+    """Default for mapping fields (a field default must be hashable from Python 3.11)."""
+    return _EMPTY
+
+
 # ---------------------------------------------------------------------------
 # sub-specifications
 
@@ -92,18 +97,18 @@ class TableSpec:
     data: FrameAdapter
     labels: Mapping[str, str]
     header: HeaderSpec
-    widths: Mapping[str, float] = _EMPTY
+    widths: Mapping[str, float] = dataclasses.field(default_factory=_no_entries)
     paging: PagingSpec = PagingSpec()
     auto_page: Optional[AutoPageSpec] = None
     group_pad: Optional[GroupPadSpec] = None
     pitch: PitchSpec = PitchSpec()
     header_pad: HeaderPadSpec = HeaderPadSpec()
     spanner_rule: Optional[SpannerRuleSpec] = None
-    rules: Mapping[str, Optional[Rule]] = _EMPTY
+    rules: Mapping[str, Optional[Rule]] = dataclasses.field(default_factory=_no_entries)
     house: Optional[HouseStyle] = None
-    surface_styles: Mapping[str, PartStyle] = _EMPTY
-    part_styles: Mapping[str, PartStyle] = _EMPTY
-    column_styles: Mapping[tuple[str, str], Any] = _EMPTY
+    surface_styles: Mapping[str, PartStyle] = dataclasses.field(default_factory=_no_entries)
+    part_styles: Mapping[str, PartStyle] = dataclasses.field(default_factory=_no_entries)
+    column_styles: Mapping[tuple[str, str], Any] = dataclasses.field(default_factory=_no_entries)
     row_styles: tuple[RowStyle, ...] = ()
     align: str = "left"
     titles: Optional[TextBlock] = None

@@ -17,15 +17,20 @@ from .titles import TextBlock
 _EMPTY: Mapping = MappingProxyType({})
 
 
+def _no_entries() -> Mapping:
+    """Default for mapping fields (a field default must be hashable from Python 3.11)."""
+    return _EMPTY
+
+
 @dataclass(frozen=True)
 class DocSpec:
     tables: tuple[ClinTable, ...]
     titles: Optional[TextBlock] = None
     footnotes: Optional[TextBlock] = None
     footnote_page: Optional[TextBlock] = None
-    part_styles: Mapping[str, PartStyle] = _EMPTY
-    surface_styles: Mapping[str, PartStyle] = _EMPTY
-    rules: Mapping[str, Optional[Rule]] = _EMPTY
+    part_styles: Mapping[str, PartStyle] = dataclasses.field(default_factory=_no_entries)
+    surface_styles: Mapping[str, PartStyle] = dataclasses.field(default_factory=_no_entries)
+    rules: Mapping[str, Optional[Rule]] = dataclasses.field(default_factory=_no_entries)
     house: Optional[HouseStyle] = None
     # Pitches of the document's own titles, footnotes and footnote page.  One table wrapped by
     # as_clindoc keeps that table's; a document of several tables uses the library defaults,
