@@ -46,3 +46,16 @@ def rows(tbl):
 
 def cells(tr):
     return tr.findall(W + "tc")
+
+
+def frame(columns):
+    """A data frame from a dict of lists: pandas when installed, else polars (no-numpy job)."""
+    import importlib.util
+
+    if importlib.util.find_spec("pandas"):
+        import pandas as pd
+
+        return pd.DataFrame(columns)
+    import polars as pl
+
+    return pl.DataFrame(columns)

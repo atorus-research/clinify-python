@@ -251,11 +251,10 @@ class DocumentParts:
         self.house = effective_house(s.house)
         self.rules = effective_rules(s.rules, self.house)
         self.looks = LookResolver(self.house, s.surface_styles, s.part_styles, {})
-        first = s.tables[0].spec.pitch
-        # Q-5: a document of several tables takes title/footnote pitches from its first table.
-        self.pitch_rule = first.effective_rule
-        self.title_pitch = first.title
-        self.footnote_pitch = first.footnote
+        own = s.pitch  # Q-5 answer: see DocSpec.pitch
+        self.pitch_rule = own.effective_rule
+        self.title_pitch = own.title
+        self.footnote_pitch = own.footnote
         self.renderers = [TableRenderer(t.spec, setup, i) for i, t in enumerate(s.tables)]
         for r in self.renderers:  # widths and column counts are checked before anything is written
             for k in range(len(r.sets)):

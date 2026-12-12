@@ -1,12 +1,28 @@
 """Pagination parity with R clinify's page splits (spec 09 §9.2, 04)."""
 
+"""Every test runs with numpy's vectorised branch and with plain Python (``vec_mode``)."""
+
+import importlib.util
 import json
 
-import pandas as pd
 import pytest
 
 import clinify as c
 from conftest import INPUTS
+
+pytestmark = pytest.mark.usefixtures("vec_mode")
+HAVE_PANDAS = importlib.util.find_spec("pandas") is not None
+
+
+def _read(path):
+    """pandas when installed; otherwise polars (the job without numpy)."""
+    if HAVE_PANDAS:
+        import pandas as pd
+
+        return pd.read_csv(path, keep_default_na=False)
+    import polars as pl
+
+    return pl.read_csv(path)
 
 ALT = [["disp", "drat", "wt"], ["qsec", "vs", "am"], ["gear", "carb"]]
 KEY = ["mpg", "cyl", "hp"]
@@ -38,14 +54,14 @@ def fixtures(inputs_dir):
     scen = json.loads((d / "r_pagination.json").read_text())
     data = {}
     for name in ("refdat3", "padded", "r1", "r2", "r3"):
-        data[name] = pd.read_csv(d / f"{name}.csv", keep_default_na=False)
+        data[name] = _read(d / f"{name}.csv")
     return {s["name"][0]: s for s in scen}, data
 
 
 def _as_lists(pages):
     return [
         {
-            "rows": p.rows.tolist(),
+            "rows": [int(i) for i in p.rows],
             "cols": list(p.columns),
             "label": None if p.label is None else list(p.label),
             "captions": None if p.caption is None else [p.caption],
@@ -82,7 +98,7 @@ def test_r_error_scenarios_page_one_row_each(fixtures, name, n_pages):
     pages = ct.pages()
     assert len(pages) == n_pages
     for i, p in enumerate(pages):
-        assert p.rows.tolist() == [i]
+        assert list(p.rows) == [i]
         if name == "r2_max":
             assert p.label == (df["g"][i],)
             assert p.caption == df["c"][i]

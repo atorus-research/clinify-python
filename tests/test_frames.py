@@ -3,9 +3,10 @@
 import datetime as dt
 import math
 
-import numpy as np
-import pandas as pd
 import pytest
+
+np = pytest.importorskip("numpy")
+pd = pytest.importorskip("pandas")
 
 import clinify as c
 from clinify.frames import adapt, value_text

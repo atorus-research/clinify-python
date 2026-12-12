@@ -5,19 +5,18 @@ import os
 import zipfile
 import xml.etree.ElementTree as ET
 
-import pandas as pd
 import pytest
 
 import clinify as c
 from cases import BUILDERS, CASE_PAGE, build_alt, build_demog, build_listing
-from docx_util import W, a, body_tables, cells, parts, rows, text_of, write, xml
+from docx_util import frame, W, a, body_tables, cells, parts, rows, text_of, write, xml
 
 PKG = "{http://schemas.openxmlformats.org/package/2006/relationships}"
 
 
 @pytest.fixture
 def small():
-    return pd.DataFrame({"a": ["1", "2", "3"], "b": ["x", "y", "z"], "c": ["p", "q", "r"], "d": ["", "", ""]})
+    return frame({"a": ["1", "2", "3"], "b": ["x", "y", "z"], "c": ["p", "q", "r"], "d": ["", "", ""]})
 
 
 # -- package ----------------------------------------------------------------------
@@ -67,7 +66,7 @@ def test_write_to_path_is_atomic(tmp_path, small):
     c.clintable(small).write_clindoc(str(p))
     assert zipfile.is_zipfile(p)
     assert [f for f in os.listdir(tmp_path)] == ["t.docx"]
-    bad = c.clintable(small).clin_col_widths(a=1.0)  # leaves nothing for b, c, d (Q-2)
+    bad = c.clintable(small).clin_col_widths(a=1.0)  # leaves nothing for b, c, d (answer to Q-2)
     with pytest.raises(c.ClinifyError):
         c.write_clindoc(bad, tmp_path / "bad.docx")
     assert sorted(os.listdir(tmp_path)) == ["t.docx"]
@@ -82,14 +81,14 @@ def test_file_object_not_closed(small):
 
 
 def test_escaping_and_invalid_chars():
-    df = pd.DataFrame({"a": ["<b>&\"x\"\x01", "  two  spaces"]})
+    df = frame({"a": ["<b>&\"x\"\x01", "  two  spaces"]})
     root = xml(write(c.clintable(df)))
     texts = [t.text for t in root.iter(W + "t")]
     assert '<b>&"x"' in texts and "  two  spaces" in texts
 
 
 def test_too_many_columns():
-    df = pd.DataFrame({f"c{i}": ["x"] for i in range(64)})
+    df = frame({f"c{i}": ["x"] for i in range(64)})
     with pytest.raises(c.ClinifyError, match="clin_alt_pages"):
         write(c.clintable(df))
 
@@ -342,3 +341,29 @@ def test_look_markup(small):
     assert a(tc.find(f".//{W}ind"), "left") == "60"
     assert a(tc.find(f".//{W}tcMar/{W}left"), "w") == "40"
     assert s
+
+
+# -- document titles use the library default pitches (answer to Q-5) ---------------------------
+
+
+def test_clindoc_titles_use_default_pitches():
+    import re
+
+    df = frame({"a": ["1", "2"], "b": ["x", "y"]})
+    tall = c.clintable(df).clin_row_height(title=30, footnote=40, rule="exact")
+    plain = c.clintable(df)
+
+    def heights(x):
+        p = parts(write(x.clin_add_titles(["T"]).clin_add_footnotes(["F"])))
+        return [re.findall(r"<w:trHeight[^>]*>", p[n].decode()) for n in ("word/header1.xml", "word/footer1.xml")]
+
+    # one table: the document's titles are the table's, with the table's pitches
+    assert heights(tall) == [['<w:trHeight w:val="600" w:hRule="exact"/>'], ['<w:trHeight w:val="800" w:hRule="exact"/>']]
+    # several tables: the document's own titles use the library defaults, whatever the tables set
+    assert heights(c.clindoc(tall, tall)) == heights(c.clindoc(plain, plain))
+    assert heights(c.clindoc(tall, plain)) == [[], []]
+    assert c.clindoc(tall, tall).spec.pitch == c.clintable(df).spec.pitch
+    # the preview follows the same rule
+    html_doc = c.clindoc(tall, tall).clin_add_titles(["T"]).to_html()
+    html_plain = c.clindoc(plain, plain).clin_add_titles(["T"]).to_html()
+    assert html_doc.split("clinify table")[-1] == html_plain.split("clinify table")[-1]

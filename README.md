@@ -8,6 +8,19 @@ that accompanies it, and the public Word file-format standards. See `CLEANROOM.m
 
 Licensed under the Apache License, Version 2.0 (`LICENSE`).
 
+## Installing
+
+The library itself needs only the Python standard library. Data comes from a pandas or polars
+data frame, so install the one you use; numpy, when installed, speeds up pagination:
+
+```
+pip install "clinify[pandas]"         # pandas (brings numpy)
+pip install "clinify[polars,numpy]"   # polars, with numpy's vectorised paths
+pip install "clinify[polars]"         # polars, plain Python (no numpy)
+```
+
+The documents written are the same with or without numpy.
+
 ## Status
 
 Work in progress; see `STATUS.md`. Quick start:

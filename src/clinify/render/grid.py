@@ -7,8 +7,7 @@ import warnings
 from dataclasses import dataclass, field
 from typing import Any, Iterator, Mapping, Optional, Sequence
 
-import numpy as np
-
+from .. import _vec as V
 from .. import defaults as D
 from ..look import EMPTY_LOOK, HouseStyle, Look, PartStyle, Rule
 from ..paging import PlannedPage, column_sets, displayed_columns, notempty, plan_pages, starts
@@ -40,18 +39,18 @@ def resolve_merge(merge: Any, depth: int, strict: bool = False) -> tuple[bool, .
         return (True,) * (depth - 1) + (False,)
     if isinstance(merge, str):
         raise ValueError("merge must be True, False, 'all', 'none', 'spanners' or a sequence; got %r" % merge)
-    if isinstance(merge, (int, np.integer)) and not isinstance(merge, bool):
+    if V.is_integer(merge):
         merge = [int(merge)]
-    if not isinstance(merge, (list, tuple, np.ndarray)) or len(merge) == 0:
+    if not (isinstance(merge, (list, tuple)) or V.is_array(merge)) or len(merge) == 0:
         raise ValueError("merge must be True, False, 'all', 'none', 'spanners' or a non-empty sequence")
     items = list(merge)
-    if all(isinstance(m, (bool, np.bool_)) for m in items):
+    if all(V.is_bool(m) for m in items):
         if len(items) != depth:
             if strict:
                 raise ValueError("a logical merge must have one value per header row (%d)" % depth)
             items = (items + [False] * depth)[:depth]
         return tuple(bool(m) for m in items)
-    if any(isinstance(m, (bool, np.bool_)) or not isinstance(m, (int, np.integer)) for m in items):
+    if not all(V.is_integer(m) for m in items):
         raise ValueError("merge rows must be all integers or all booleans")
     items = [int(m) for m in items]
     if any(m == 0 for m in items) or (any(m > 0 for m in items) and any(m < 0 for m in items)):
@@ -153,7 +152,8 @@ class PageGrid:
 
 def effective_house(house: Optional[HouseStyle]) -> HouseStyle:
     """The library's house style with a registered one laid over it."""
-    # Q-3: a registered HouseStyle refines the library's rather than replacing it outright.
+    # A registered HouseStyle is laid over the library's, not a replacement for it
+    # (confirmed by the R clinify maintainer, answer to Q-3).
     lib = D.LIBRARY_HOUSE_STYLE
     if house is None or house is lib:
         return lib
@@ -264,8 +264,8 @@ def column_widths(columns: Sequence[str], widths: Mapping[str, float], total: in
         left = total - sum(tw.values())
         share = left // len(unnamed)
         if share <= 0:
-            # Q-2: the spec does not say what unnamed columns get when the named widths use
-            # the whole table width; there is nothing to share, so this is an error.
+            # Nothing is left for the columns without a width: an error naming them
+            # (confirmed by the R clinify maintainer, answer to Q-2).
             from ..errors import ClinifyError
 
             raise ClinifyError(
@@ -330,12 +330,12 @@ class TableRenderer:
         """Per data row: the Look of this row style, or None."""
         if isinstance(rs.style, Look):
             ne = notempty(self.data, rs.by)
-            return [rs.style if f else None for f in ne.tolist()]
+            return [rs.style if f else None for f in V.to_list(ne)]
         raw = self.data.raw(rs.by)
         miss = self.data.missing(rs.by)
         mapping = rs.style
         out = []
-        for v, m in zip(raw.tolist() if hasattr(raw, "tolist") else raw, miss):
+        for v, m in zip(V.to_list(raw), V.to_list(miss)):
             if m:
                 out.append(None)
                 continue
@@ -492,7 +492,7 @@ class TableRenderer:
         widths = lay["widths"]
         looks = lay["body_looks"]
         texts = [self.data.text(c) for c in cols]
-        rows = page.rows.tolist()
+        rows = V.to_list(page.rows)
         nrows = len(rows)
         rtb = self.spec.header_pad.rule_to_body
         pad = self.pad
@@ -561,7 +561,9 @@ def text_block_rows(block, part: str, looks: LookResolver, rules: Mapping, pitch
         return None
     nparts = {len(l.parts) for l in block.lines}
     if 3 in nparts and 2 in nparts:
-        ngrid = 6  # Q-7: a mix of split and three-part lines uses a 6-column grid that holds both
+        # Split and three-part lines together: a 6-column grid holds both layouts (accepted by
+        # the R clinify maintainer, answer to Q-7, as it renders like the separate grids).
+        ngrid = 6
     elif 3 in nparts:
         ngrid = 3
     else:

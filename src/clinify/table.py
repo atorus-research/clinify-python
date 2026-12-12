@@ -413,8 +413,8 @@ def clin_spanner_rule(x, border: Any = True, rows: Optional[Sequence[int]] = Non
     cur = x._spec.spanner_rule
     if cur is not None and rws is None:
         rws = cur.rows  # refines: rows not named keep their earlier value
-    # Q-1: border has the default True in the spec's signature, so a second call that does
-    # not name it sets True again; only ``rows`` is refined.
+    # A call that does not name ``border`` sets it back to True; only ``rows`` is refined
+    # (confirmed by the R clinify maintainer, answer to Q-1).
     return x._replace(spanner_rule=SpannerRuleSpec(border, rws))
 
 

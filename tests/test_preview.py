@@ -2,9 +2,10 @@
 
 from html.parser import HTMLParser
 
-import pandas as pd
+import pytest
 
 import clinify as c
+from docx_util import frame
 from cases import build_alt, build_demog, build_listing
 
 
@@ -72,7 +73,7 @@ def test_demog_preview_auto_page(inputs_dir):
 
 
 def test_defaults_left_and_escaping():
-    df = pd.DataFrame({"a": ["<b>&x"], "b": ["{PAGE}"]})
+    df = frame({"a": ["<b>&x"], "b": ["{PAGE}"]})
     ct = c.clintable(df).clin_add_titles(["T {PAGE}/{NUMPAGES}"])
     h = ct._repr_html_()
     p = parse(h)

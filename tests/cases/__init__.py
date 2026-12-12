@@ -7,12 +7,14 @@ produced with centred tables on A4 landscape, so every table calls
 
 from __future__ import annotations
 
+import importlib.util
 import pathlib
-
-import pandas as pd
 
 import clinify
 from clinify import Look, PageSetup, clintable, write_clindoc
+
+# pandas when installed (it needs numpy), else polars: the no-numpy test job uses polars.
+DEFAULT_ENGINE = "pandas" if importlib.util.find_spec("pandas") else "polars"
 
 CASE_PAGE = PageSetup(
     width=16838, height=11906, orientation="landscape",  # A4 landscape
@@ -26,16 +28,18 @@ def write_case(x, path) -> None:
         write_clindoc(x, path)
 
 
-def read_case(inputs: pathlib.Path, case: str, engine: str = "pandas"):
+def read_case(inputs: pathlib.Path, case: str, engine: str = None):
     path = inputs / "cases" / case / "data.csv"
-    if engine == "polars":
+    if (engine or DEFAULT_ENGINE) == "polars":
         import polars as pl
 
         return pl.read_csv(path, infer_schema_length=0)
+    import pandas as pd
+
     return pd.read_csv(path, dtype=str, keep_default_na=False)
 
 
-def build_demog(inputs: pathlib.Path, engine: str = "pandas"):
+def build_demog(inputs: pathlib.Path, engine: str = None):
     dat = read_case(inputs, "demog", engine)
     centred = Look(align="center")
     return (
@@ -60,7 +64,7 @@ def build_demog(inputs: pathlib.Path, engine: str = "pandas"):
     )
 
 
-def build_alt(inputs: pathlib.Path, engine: str = "pandas"):
+def build_alt(inputs: pathlib.Path, engine: str = None):
     alt = read_case(inputs, "alt", engine)
     return (
         clintable(alt)
@@ -76,7 +80,7 @@ def build_alt(inputs: pathlib.Path, engine: str = "pandas"):
     )
 
 
-def build_listing(inputs: pathlib.Path, engine: str = "pandas", data=None):
+def build_listing(inputs: pathlib.Path, engine: str = None, data=None):
     dat = read_case(inputs, "listing", engine) if data is None else data
     return (
         clintable(dat)

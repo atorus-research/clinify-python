@@ -11,7 +11,7 @@ from types import MappingProxyType
 from typing import Any, BinaryIO, Mapping, Optional, Sequence, Union
 
 from .look import HouseStyle, PartStyle, Rule
-from .table import ClinTable
+from .table import ClinTable, PitchSpec
 from .titles import TextBlock
 
 _EMPTY: Mapping = MappingProxyType({})
@@ -27,6 +27,10 @@ class DocSpec:
     surface_styles: Mapping[str, PartStyle] = _EMPTY
     rules: Mapping[str, Optional[Rule]] = _EMPTY
     house: Optional[HouseStyle] = None
+    # Pitches of the document's own titles, footnotes and footnote page.  One table wrapped by
+    # as_clindoc keeps that table's; a document of several tables uses the library defaults,
+    # whatever its tables set (Q-5, answered by the R clinify maintainer).
+    pitch: PitchSpec = PitchSpec()
 
 
 class ClinDoc:
@@ -92,6 +96,7 @@ def as_clindoc(x: ClinTable) -> ClinDoc:
             surface_styles=MappingProxyType({k: v for k, v in s.surface_styles.items() if k in text_parts}),
             rules=MappingProxyType(dict(s.rules)),
             house=s.house,
+            pitch=s.pitch,
         )
     )
 

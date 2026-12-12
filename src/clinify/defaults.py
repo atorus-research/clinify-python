@@ -148,7 +148,9 @@ def _apply_surface(x, surface: str):
         if isinstance(x, ClinDoc) and p not in ("titles", "footnotes", "footnote_page"):
             continue
         surf[p] = PartStyle(_LIBRARY_SURFACE[p])
-        styles.pop(p, None)  # Q-6: calling a default also clears that surface's part styles (a reset)
+        # A default also clears that surface's part styles; column and row styles, rules and
+        # spacing are kept (scope confirmed by the R clinify maintainer, answer to Q-6).
+        styles.pop(p, None)
     return x._replace(surface_styles=MappingProxyType(surf), part_styles=MappingProxyType(styles))
 
 

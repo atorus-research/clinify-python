@@ -1,7 +1,9 @@
 """Data frame adapters (spec 03 §3.2) and value-to-text conversion (spec 01 §2.1).
 
-pandas, polars and numpy are optional: none of them is imported unless an object of
-that library is passed in.  The library is chosen from ``type(x).__module__``.
+pandas, polars and numpy are optional: no frame library is imported unless an object of
+that library is passed in, chosen from ``type(x).__module__``.  numpy, when installed, is
+also used to vectorise comparisons (see ``_vec``); without it a polars frame's columns are
+held as Python lists (answer to Q-4).
 """
 
 from __future__ import annotations
@@ -9,6 +11,8 @@ from __future__ import annotations
 import datetime as _dt
 import math
 from typing import Any, Sequence
+
+from . import _vec as V
 
 # ---------------------------------------------------------------------------
 # value to text
@@ -141,11 +145,9 @@ class FrameAdapter:
             self._missing_cache[name] = miss
 
     def raw(self, name: str):
-        """Values used for comparisons (a numpy array when numpy is available)."""
+        """Values used for comparisons (a numpy array when numpy is available, else a list)."""
         if self._coerce:
-            import numpy as np
-
-            return np.asarray(self.text(name), dtype=object)
+            return V.object_column(self.text(name))
         self._ensure(name)
         return self._raw_cache[name]
 
@@ -222,16 +224,16 @@ class PolarsAdapter(FrameAdapter):
         self.n_rows = x.height
 
     def _load(self, name: str):
-        import numpy as np
-
         s = self._frame.get_column(name)
-        miss = np.asarray(s.is_null().to_list(), dtype=bool)
+        miss = s.is_null()
         if s.dtype.is_float():
-            miss |= np.asarray(s.is_nan().fill_null(False).to_list(), dtype=bool)
-        if s.dtype.is_numeric() and not miss.any():
+            miss = miss | s.is_nan().fill_null(False)
+        has_missing = bool(miss.any())
+        miss = V.flag_column(miss.to_list())
+        if s.dtype.is_numeric() and not has_missing and V.numpy_enabled():
             vals = s.to_numpy()
         else:
-            vals = np.asarray(s.to_list(), dtype=object)
+            vals = V.object_column(s.to_list())
         return vals, miss
 
 

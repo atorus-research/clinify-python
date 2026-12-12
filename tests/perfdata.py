@@ -1,8 +1,7 @@
 """Seeded generator modelled on the listing case data (spec 09 §9.5)."""
 
+import importlib.util
 import random
-
-import pandas as pd
 
 ARMS = ["Placebo", "Xanomeline Low Dose", "Xanomeline High Dose"]
 TERMS = ["NAUSEA", "APPLICATION SITE PRURITUS", "DIZZINESS", "ERYTHEMA", "HEADACHE", "DIARRHOEA",
@@ -11,7 +10,8 @@ SEV = ["MILD", "MODERATE", "SEVERE"]
 OUT = ["RECOVERED/RESOLVED", "NOT RECOVERED/NOT RESOLVED", "FATAL"]
 
 
-def listing_frame(n_rows: int, rows_per_subject: int = 25, seed: int = 7) -> pd.DataFrame:
+def listing_frame(n_rows: int, rows_per_subject: int = 25, seed: int = 7, engine: str = None):
+    """A pandas frame when pandas is installed, else polars (``engine`` overrides)."""
     rnd = random.Random(seed)
     n_subj = (n_rows + rows_per_subject - 1) // rows_per_subject
     cols = {k: [] for k in ("USUBJID", "ARM", "AETERM", "AESTDTC", "AEENDTC", "AESEV", "AESER", "AEOUT")}
@@ -26,4 +26,12 @@ def listing_frame(n_rows: int, rows_per_subject: int = 25, seed: int = 7) -> pd.
             cols["AESEV"].append(rnd.choice(SEV))
             cols["AESER"].append(rnd.choice("YN"))
             cols["AEOUT"].append(rnd.choice(OUT))
+    if engine is None:
+        engine = "pandas" if importlib.util.find_spec("pandas") else "polars"
+    if engine == "polars":
+        import polars as pl
+
+        return pl.DataFrame(cols)
+    import pandas as pd
+
     return pd.DataFrame(cols)

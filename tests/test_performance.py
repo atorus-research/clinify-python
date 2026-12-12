@@ -1,4 +1,8 @@
-"""Performance budgets (spec 08 §8.6, 09 §9.5).  Marked slow; CI machines may use a factor of 2."""
+"""Performance budgets (spec 08 §8.6, 09 §9.5).  Marked slow; CI machines may use a factor of 2.
+
+The budgets apply with numpy installed.  Without numpy (answer to Q-4) the same tests run and
+print their timings, which are recorded in IMPLEMENTER_LOG.md, but the budgets are not asserted.
+"""
 
 import io
 import os
@@ -8,6 +12,7 @@ import tracemalloc
 import pytest
 
 import clinify as c
+from clinify import _vec
 from cases import build_listing
 from perfdata import listing_frame
 
@@ -25,9 +30,16 @@ def _time_write(ct):
     return time.perf_counter() - t0
 
 
+def _budget(what, seconds, limit):
+    mode = "numpy" if _vec.numpy_enabled() else "plain Python"
+    print("timing [%s] %s: %.3f s (budget %.2f s)" % (mode, what, seconds, limit))
+    if _vec.numpy_enabled():
+        assert seconds < limit, (what, seconds)
+
+
 def test_listing_case_budget(inputs_dir):
     ct = build_listing(inputs_dir)
-    assert _time_write(ct) < 0.5 * FACTOR
+    _budget("listing case", _time_write(ct), 0.5 * FACTOR)
 
 
 def test_perf_10k_rows():
@@ -38,14 +50,15 @@ def test_perf_10k_rows():
     t = _time_write(ct)
     _, peak = tracemalloc.get_traced_memory()
     tracemalloc.stop()
-    assert t < 5 * FACTOR, t
+    _budget("10,000 rows / 800 pages", t, 5 * FACTOR)
+    print("peak traced memory %.1f MB" % (peak / 2**20))
     assert peak < 100 * 2**20, peak
 
 
 def test_perf_10k_pages():
     ct = _listing(listing_frame(10_000), max_rows=1)
     assert len(ct.pages()) == 10_000
-    assert _time_write(ct) < 5 * FACTOR
+    _budget("10,000 pages", _time_write(ct), 5 * FACTOR)
 
 
 def test_linearity():
@@ -56,4 +69,5 @@ def test_linearity():
         _time_write(ct)  # warm caches of the frame
         per_page.append(min(_time_write(ct) for _ in range(2)) / n)
     lo, hi = min(per_page), max(per_page)
+    print("per-page times (ms):", [round(x * 1000, 4) for x in per_page])
     assert (hi - lo) / hi < 0.25 + (0.25 if FACTOR > 1 else 0), per_page

@@ -15,6 +15,18 @@ def inputs_dir():
     return INPUTS
 
 
+@pytest.fixture(params=["numpy", "plain"])
+def vec_mode(request):
+    """Run a test with numpy's vectorised branch and with the plain-Python one (Q-4 answer)."""
+    from clinify import _vec
+
+    if request.param == "numpy":
+        pytest.importorskip("numpy")
+    before = _vec.use_numpy(request.param == "numpy")
+    yield request.param
+    _vec.use_numpy(before)
+
+
 @pytest.fixture(autouse=True)
 def _reset_options():
     import clinify

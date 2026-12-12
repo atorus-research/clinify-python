@@ -2,17 +2,18 @@
 
 import warnings
 
-import numpy as np
-import pandas as pd
+import importlib.util
+
 import pytest
 
 import clinify as c
+from docx_util import frame
 from clinify.render.grid import header_runs, resolve_merge
 
 
 @pytest.fixture
 def df():
-    return pd.DataFrame(
+    return frame(
         {
             "g": ["a", "a", "b", "b", "b"],
             "x": [1, 2, 3, 4, 5],
@@ -53,7 +54,7 @@ def test_immutability_and_method_equivalence(df):
     assert ct.spec is spec_before
     assert ct2 is not ct
     assert ct2.data is df and ct3.data is df
-    assert [p.rows.tolist() for p in ct2.pages()] == [p.rows.tolist() for p in ct3.pages()]
+    assert [list(p.rows) for p in ct2.pages()] == [list(p.rows) for p in ct3.pages()]
     with pytest.raises(AttributeError):
         ct.foo = 1
     assert len(ct.pages()) == 1
@@ -89,7 +90,7 @@ def test_page_by_replaces_earlier(df):
     assert len(ct.pages()) == 2
     assert "g" not in ct.pages()[0].columns
     ct2 = ct.clin_page_by(max_rows=4)
-    assert [p.rows.tolist() for p in ct2.pages()] == [[0, 1, 2, 3], [4]]
+    assert [list(p.rows) for p in ct2.pages()] == [[0, 1, 2, 3], [4]]
     assert "g" in ct2.pages()[0].columns
 
 
@@ -105,7 +106,7 @@ def test_hidden_columns(df):
 
 
 def test_row_limit_with_alt_pages_defaults_to_20():
-    df = pd.DataFrame({"k": range(45), "a": range(45), "b": range(45)})
+    df = frame({"k": range(45), "a": range(45), "b": range(45)})
     ct = c.clintable(df).clin_alt_pages(["k"], [["a"], ["b"]])
     assert [len(p.rows) for p in ct.pages()] == [20, 20, 20, 20, 5, 5]
     ct2 = ct.clin_page_by(max_rows=30)
@@ -114,9 +115,19 @@ def test_row_limit_with_alt_pages_defaults_to_20():
 
 def test_make_grouped_pagenums():
     assert c.make_grouped_pagenums(["a"] * 7 + ["b"] * 3, 5) == [1, 1, 1, 1, 1, 2, 2, 3, 3, 3]
-    out = c.make_grouped_pagenums(np.array([1, 1, 2]), 1)
-    assert isinstance(out, np.ndarray) and out.tolist() == [1, 2, 3]
-    assert c.make_grouped_pagenums(pd.Series(["x", "x"]), 5) == [1, 1]
+    if importlib.util.find_spec("numpy"):
+        import numpy as np
+
+        out = c.make_grouped_pagenums(np.array([1, 1, 2]), 1)
+        assert isinstance(out, np.ndarray) and out.tolist() == [1, 2, 3]
+    if importlib.util.find_spec("pandas"):
+        import pandas as pd
+
+        assert c.make_grouped_pagenums(pd.Series(["x", "x"]), 5) == [1, 1]
+    if importlib.util.find_spec("polars"):
+        import polars as pl
+
+        assert c.make_grouped_pagenums(pl.Series(["x", "x", "y"]), 5) == [1, 1, 2]
     with pytest.raises(ValueError, match="presorted"):
         c.make_grouped_pagenums(["a", "b", "a"], 2)
     with pytest.raises(ValueError):
@@ -262,7 +273,7 @@ def test_ft_and_new_title_footnote(df):
 
 
 def test_ls_data_frame(df):
-    spec = pd.DataFrame(
+    spec = frame(
         {
             "type": ["Title", "footnotes", "title", "footnote_page"],
             "text1": ["T1", "F1", "T2", "P1"],
@@ -276,7 +287,7 @@ def test_ls_data_frame(df):
     assert ct.spec.footnote_page.lines[0].align == "right"
     with pytest.raises(ValueError):
         c.clintable(df).clin_add_titles(spec, align="left")
-    only_titles = spec[spec["type"].str.lower().str.startswith("title")]
+    only_titles = frame({"type": ["Title", "title"], "text1": ["T1", "T2"]})
     ct2 = c.clintable(df).clin_add_footnotes(["keep"]).clin_add_footnotes(only_titles)
     assert ct2.spec.footnotes.lines[0].parts == ("keep",)
 

@@ -1,16 +1,16 @@
 """Appearance API (spec 02, 09 §9.2 "Appearance")."""
 
-import pandas as pd
 import pytest
 
 import clinify as c
+from docx_util import frame
 from clinify import Look, Rule
 from clinify.render.grid import TableRenderer
 
 
 @pytest.fixture
 def df():
-    return pd.DataFrame(
+    return frame(
         {
             "rowtype": ["category", "stat", "stat", "category", "stat"],
             "flag": ["", "Y", "", "", "Y"],
@@ -180,7 +180,7 @@ def test_house_style_registration(df):
 
 
 def test_spanner_rule_variants():
-    df = pd.DataFrame({k: ["v"] for k in ("p", "q", "r", "s")})
+    df = frame({k: ["v"] for k in ("p", "q", "r", "s")})
     base = c.clintable(df).clin_column_headers(p=["Solo", "P"], q=["Pair", "Q"], r=["Pair", "R"], s="S")
 
     def top_rules(ct):
@@ -195,7 +195,7 @@ def test_spanner_rule_variants():
 
 
 def test_spacing_functions_override_looks():
-    df = pd.DataFrame({"g": ["a", "a", "b", "b"], "v": ["1", "2", "3", "4"]})
+    df = frame({"g": ["a", "a", "b", "b"], "v": ["1", "2", "3", "4"]})
     ct = c.clintable(df).clin_group_pad("g", size=9).clin_header_pad(rule_to_body=6)
     _, body = grids(ct)[0]
     assert [r.cells[0].margin_top for r in body] == [6, 0, 14, 0]
@@ -208,7 +208,7 @@ def test_spacing_functions_override_looks():
 
 
 def test_header_margins_and_pad():
-    df = pd.DataFrame({"a": ["1"], "b": ["2"]})
+    df = frame({"a": ["1"], "b": ["2"]})
     one = c.clintable(df)
     g, _ = grids(one)[0]
     assert [(x.margin_top, x.margin_bottom) for x in g.header_rows[0].cells] == [(9, 9), (9, 9)]
