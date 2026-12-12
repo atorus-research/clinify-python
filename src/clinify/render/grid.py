@@ -152,7 +152,8 @@ class PageGrid:
 
 
 def effective_house(house: Optional[HouseStyle]) -> HouseStyle:
-    """The library's house style with a registered one laid over it (Q-3)."""
+    """The library's house style with a registered one laid over it."""
+    # Q-3: a registered HouseStyle refines the library's rather than replacing it outright.
     lib = D.LIBRARY_HOUSE_STYLE
     if house is None or house is lib:
         return lib
@@ -560,7 +561,7 @@ def text_block_rows(block, part: str, looks: LookResolver, rules: Mapping, pitch
         return None
     nparts = {len(l.parts) for l in block.lines}
     if 3 in nparts and 2 in nparts:
-        ngrid = 6  # a mix of split and three-part lines: a grid that holds both
+        ngrid = 6  # Q-7: a mix of split and three-part lines uses a 6-column grid that holds both
     elif 3 in nparts:
         ngrid = 3
     else:

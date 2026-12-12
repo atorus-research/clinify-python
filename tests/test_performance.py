@@ -1,0 +1,59 @@
+"""Performance budgets (spec 08 §8.6, 09 §9.5).  Marked slow; CI machines may use a factor of 2."""
+
+import io
+import os
+import time
+import tracemalloc
+
+import pytest
+
+import clinify as c
+from cases import build_listing
+from perfdata import listing_frame
+
+FACTOR = float(os.environ.get("CLINIFY_PERF_FACTOR", "2"))
+pytestmark = pytest.mark.slow
+
+
+def _listing(df, max_rows=20):
+    return build_listing(None, data=df).clin_page_by(max_rows=max_rows)
+
+
+def _time_write(ct):
+    t0 = time.perf_counter()
+    c.write_clindoc(ct, io.BytesIO())
+    return time.perf_counter() - t0
+
+
+def test_listing_case_budget(inputs_dir):
+    ct = build_listing(inputs_dir)
+    assert _time_write(ct) < 0.5 * FACTOR
+
+
+def test_perf_10k_rows():
+    df = listing_frame(10_000)
+    ct = _listing(df)
+    assert len(ct.pages()) == 800
+    tracemalloc.start()
+    t = _time_write(ct)
+    _, peak = tracemalloc.get_traced_memory()
+    tracemalloc.stop()
+    assert t < 5 * FACTOR, t
+    assert peak < 100 * 2**20, peak
+
+
+def test_perf_10k_pages():
+    ct = _listing(listing_frame(10_000), max_rows=1)
+    assert len(ct.pages()) == 10_000
+    assert _time_write(ct) < 5 * FACTOR
+
+
+def test_linearity():
+    sizes = [1000, 2000, 5000, 10000]
+    per_page = []
+    for n in sizes:
+        ct = _listing(listing_frame(n), max_rows=1)
+        _time_write(ct)  # warm caches of the frame
+        per_page.append(min(_time_write(ct) for _ in range(2)) / n)
+    lo, hi = min(per_page), max(per_page)
+    assert (hi - lo) / hi < 0.25 + (0.25 if FACTOR > 1 else 0), per_page

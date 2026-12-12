@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, Optional, Sequence
 
-import numpy as np
+import numpy as np  # Q-4: numpy is a required dependency
 
 from .defaults import DEFAULT_ROWS_ALT
 from .frames import _is_missing_scalar

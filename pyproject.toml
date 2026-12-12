@@ -9,7 +9,8 @@ description = "Clinical tables and listings for Microsoft Word"
 readme = "README.md"
 license = "Apache-2.0"
 requires-python = ">=3.10"
-dependencies = []
+# Q-4: numpy is required (page plans hold numpy index arrays, spec 03 §3.4).
+dependencies = ["numpy>=1.23"]
 
 [project.optional-dependencies]
 pandas = ["pandas>=1.5"]
