@@ -35,11 +35,18 @@ and both ends within ±0.5 pt; Courier New for all visible text, at the referenc
 fails, adjust only the calibration constants in `src/clinify/defaults.py` (05 §5.9), record the change
 and the measurement in `IMPLEMENTER_LOG.md`, and run again.
 
+`demog` has group-padded rows, which the library pads by exactly `size`, about 5 pt less than the
+reference (Q23). `compare` therefore expects each word or rule in the body table with `k` padded rows
+at or above it on its page 5k pt higher than the reference, with a vertical tolerance of
+±(0.5 + 0.2k) pt (09 §9.4 step 2, 05 §5.10); the page header and footer and items above the first
+padded row are compared unchanged. `--no-pad-allowance` switches this off (to compare a PDF of the
+reference itself).
+
 LibreOffice renderings can be compared the same way, but only as an indication: LibreOffice does not
 add the bottom cell margin to exact-height rows as Word does, so `alt` differs, and it substitutes
 another monospaced font when Courier New is not installed.
 
-## Word verification items V2-V6
+## Word verification items V2-V7
 
 `examples/word_checks.py` writes the test documents for the Word verification items of 09 §9.4
 and measures the PDFs that Word exports from them:

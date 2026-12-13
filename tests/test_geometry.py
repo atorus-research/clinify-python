@@ -168,10 +168,133 @@ def test_merge_rules():
 @pytest.mark.skipif(not CAN_EXTRACT, reason="needs poppler's pdftotext and pypdf")
 def test_command_line(inputs_dir):
     pdf = inputs_dir / "cases" / "demog" / "r-clinify-word.pdf"
-    ok = subprocess.run([sys.executable, "-m", "examples.geometry", "compare", "demog", str(pdf)],
+    ok = subprocess.run([sys.executable, "-m", "examples.geometry", "compare", "demog", str(pdf), "--no-pad-allowance"],
                         cwd=str(ROOT), capture_output=True, text=True)
     assert ok.returncode == 0 and ok.stdout.startswith("demog: PASS"), ok.stdout + ok.stderr
+    # with the allowance (the default), the reference's own padded rows are 5k pt too low (Q23)
+    shifted = subprocess.run([sys.executable, "-m", "examples.geometry", "compare", "demog", str(pdf)],
+                             cwd=str(ROOT), capture_output=True, text=True)
+    assert shifted.returncode == 1 and "padded row" in shifted.stdout
     bad = subprocess.run([sys.executable, str(ROOT / "examples" / "geometry.py"), "compare", "listing", str(pdf), "--json"],
                          capture_output=True, text=True)
     assert bad.returncode == 1
     assert json.loads(bad.stdout)["differences"][0] == "page count: reference 40, got 1"
+
+
+# ---------------------------------------------------------------------------
+# padded-row allowance (09 §9.4 step 2, 05 §5.10; Q23)
+
+
+def _demog_as_library():
+    """The demog reference with every body item moved as the library places it: 5 pt higher per
+    padded row at or above it (05 §5.10)."""
+    ref = G.load_fixture("demog")
+    got = copy.deepcopy(ref)
+    pads = G.PADDED_ROWS["demog"][1]
+    page = got["pages"][0]
+    for w in page["words"]:
+        k = G.padded_above(pads, G.CASE_BODY_BOTTOM, w[2])
+        w[2] -= 5 * k
+        w[4] -= 5 * k
+    for r in page["rules"]:
+        k = G.padded_above(pads, G.CASE_BODY_BOTTOM, r[1])
+        r[1] -= 5 * k
+        r[3] -= 5 * k
+    return ref, got
+
+
+def test_padded_rows_are_reference_rows():
+    """The padded rows of PADDED_ROWS are reference lines, and their shifted tops are 05 §5.10's."""
+    ref = G.load_fixture("demog")
+    tops = {w[2] for w in ref["pages"][0]["words"]}
+    pads = G.PADDED_ROWS["demog"][1]
+    assert all(any(abs(p - t) < 0.01 for t in tops) for p in pads)
+    assert [round(p - 5 * (i + 1), 2) for i, p in enumerate(pads)] == [178.58, 229.10, 279.62]
+    assert set(G.PADDED_ROWS) == {"demog"}  # the only case with clin_group_pad (05 §5.10)
+    assert G.pad_allowance("alt") is None and G.pad_allowance("listing") is None
+
+
+def test_padded_above_counts():
+    pads, bottom = G.PADDED_ROWS["demog"][1], G.CASE_BODY_BOTTOM
+    assert G.padded_above(pads, bottom, 35.28) == 0  # title (page header)
+    assert G.padded_above(pads, bottom, 138.55) == 0  # first body row: rule_to_body, not padded (Q6)
+    assert G.padded_above(pads, bottom, 159.33) == 0  # last row of group 1
+    assert G.padded_above(pads, bottom, 183.58) == 1  # a padded row counts itself
+    assert G.padded_above(pads, bottom, 214.85) == 1
+    assert G.padded_above(pads, bottom, 239.10) == 2
+    assert G.padded_above(pads, bottom, 346.65) == 3  # last body row (05 §5.10: 331.65 expected)
+    assert G.padded_above(pads, bottom, 549.98) == 0  # footnote (page footer)
+    assert G.padded_above(pads, bottom, 548.975) == 0  # footnote rule
+
+
+def test_pad_allowance_accepts_library_positions():
+    ref, got = _demog_as_library()
+    allow = G.pad_allowance("demog")
+    assert G.compare(ref, got, allowance=allow) == []
+    # the shifted positions fail without the allowance, and only items below a padded row move
+    errs = G.compare(ref, got)
+    off = [e for e in errs if "off by" in e]
+    assert off and all("(+0.00, -5.00)" in e or "(+0.00, -10.00)" in e or "(+0.00, -15.00)" in e for e in off)
+    assert not any("'Protocol:'" in e or "'Sex'" in e for e in off)
+    # the reference itself does not pass with the allowance
+    assert any("padded row" in e for e in G.compare(ref, ref, allowance=allow))
+
+
+def test_pad_allowance_tolerance_grows_per_row():
+    """±(0.5 + 0.2k) pt vertically for an item with k padded rows above it; ±0.5 pt horizontally."""
+    allow = G.pad_allowance("demog")
+    for text, k in (("Sex", 0), ("Age", 1), ("Race", 2), ("Height", 3)):
+        ref, got = _demog_as_library()
+        w = next(w for w in got["pages"][0]["words"] if w[0] == text)
+        assert G.padded_above(G.PADDED_ROWS["demog"][1], G.CASE_BODY_BOTTOM,
+                              next(r for r in ref["pages"][0]["words"] if r[0] == text)[2]) == k
+        w[2] += 0.45 + 0.2 * k
+        assert G.compare(ref, got, allowance=allow) == [], text
+        w[2] += 0.1
+        errs = G.compare(ref, got, allowance=allow)
+        assert len(errs) == 1 and repr(text) in errs[0], (text, errs)
+        ref, got = _demog_as_library()
+        w = next(w for w in got["pages"][0]["words"] if w[0] == text)
+        w[1] += 0.55  # left edges keep ±0.5 pt
+        errs = G.compare(ref, got, allowance=allow)
+        assert len(errs) == 1 and repr(text) in errs[0], (text, errs)
+
+
+def test_pad_allowance_leaves_header_and_footer_unchanged():
+    """Items above every padded row and items in the page footer are compared at the reference."""
+    ref, got = _demog_as_library()
+    allow = G.pad_allowance("demog")
+    page = got["pages"][0]
+    foot = [w for w in page["words"] if w[2] > G.CASE_BODY_BOTTOM]
+    assert foot
+    for w in foot:
+        w[2] -= 5.0  # as if the footer had been shifted like a body row
+    errs = G.compare(ref, got, allowance=allow)
+    assert errs and all("off by (+0.00, -5.00)" in e for e in errs)
+    ref, got = _demog_as_library()
+    for r in got["pages"][0]["rules"]:
+        if r[1] > G.CASE_BODY_BOTTOM:  # footnote rule
+            r[1] -= 5.0
+            r[3] -= 5.0
+    errs = G.compare(ref, got, allowance=allow)
+    assert any("not found" in e for e in errs) and any("not in the reference" in e for e in errs)
+    ref, got = _demog_as_library()
+    title = next(w for w in got["pages"][0]["words"] if w[0] == "Protocol:")
+    title[2] -= 0.6
+    errs = G.compare(ref, got, allowance=allow)
+    assert len(errs) == 1 and "'Protocol:'" in errs[0] and "padded" not in errs[0]
+
+
+def test_pad_allowance_for_rules_in_the_body():
+    """A rule in the body table below padded rows is expected 5k pt higher, tolerance 0.5 + 0.2k."""
+    ref, got = _demog_as_library()
+    allow = G.pad_allowance("demog")
+    rule = [100.0, 360.0, 700.0, 361.0, "#000000"]  # below all three padded rows: k = 3
+    ref["pages"][0]["rules"].append(list(rule))
+    moved = [rule[0], rule[1] - 15 + 1.0, rule[2], rule[3] - 15 + 1.0, rule[4]]
+    got["pages"][0]["rules"].append(moved)
+    assert G.compare(ref, got, allowance=allow) == []  # 1.0 <= 0.5 + 0.6
+    moved[1] += 0.2
+    moved[3] += 0.2
+    errs = G.compare(ref, got, allowance=allow)
+    assert any("padded row" in e and "not found" in e for e in errs)

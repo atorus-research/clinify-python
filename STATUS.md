@@ -1,6 +1,6 @@
 # Status
 
-As of session 6 (2026-12-13). Specification: `clinify-cleanroom-spec` tag `spec-v1`.
+As of session 7 (2026-12-13). Specification: `clinify-cleanroom-spec` tag `spec-v2` (revision 4).
 
 ## Done
 
@@ -18,11 +18,15 @@ As of session 6 (2026-12-13). Specification: `clinify-cleanroom-spec` tag `spec-
 | W2 (session 5) | `examples/word_checks.py`: V2-V6 documents (+ R1 diagnostic for Q-9), generated README, `measure` subcommand | `test_word_checks.py` |
 | Q9 (session 6) | rules with a row beneath are written on both sides (bottom of the upper cells, identical top of the cells beneath); chosen from R1 and the run 2 offsets, which a border model explains word by word; predicted: every word and rule of the three cases within 0.27 pt of the reference in Word | `test_docx.py::test_listing_rules`, `test_between_row_rules_on_both_sides`, `test_carry_rules_partial_cover`; `test_word_checks.py::test_rule_sides_round_trip` |
 | G1 (session 6) | `geometry.py compare` compares the positions of all shared words even when a page's words differ; differing words listed separately | `test_geometry.py::test_positions_compared_when_words_differ`, `test_nearest_pairs_for_repeated_text` |
+| V2S (session 7) | spec-v2: Q21/Q22 checked against 06 §6.2, §6.6, 03 §3.5.1, 05 §5.5.5, 09 §9.2; fixed: one rule per caption boundary (`above_caption` on both sides, wins over `end_of_body`); rule copies now in the grid model (`PageGrid.rows`) | `test_docx.py::test_one_rule_per_caption_boundary`, `test_outer_edge_rules_one_side`; `test_appearance.py::test_grid_rows_carry_rules_below_to_cells_beneath` |
+| Q10 (session 7) | Q-10 / Q23: `GROUP_PAD_BASE` removed; a padded row gets exactly `size` (`demog`: 180 twips) | `test_docx.py::test_demog_rows`, `test_appearance.py::test_spacing_functions_override_looks` |
+| G2 (session 7) | `geometry.py compare`: padded-row allowance of 09 §9.4 step 2 (reference − 5k pt, ±(tol + 0.2k)); header/footer and k = 0 unchanged; `--no-pad-allowance` | `test_geometry.py::test_pad_allowance_*`, `test_padded_*`, `test_command_line` |
+| W3 (session 7) | `word_checks.py`: V6 now one document (`v6_demog`, checks 9 pt); **V7** `v7_bottom_edge` + `measure` | `test_word_checks.py::test_v6_padding_exactly_size`, `test_measure_v6`, `test_v7_markup`, `test_measure_v7` |
 | R4 (session 4) | review follow-up: the three worked examples in `docs/examples.md` use the names of 09 §9.1 (`<case>/data.csv`, `dat`/`alt`, `ct`/`ct2`, `py_<case>.docx`) | all 23 doc snippets run; full suite passes |
 
 Run: `python -m pytest` (all) or `python -m pytest -m "not slow"`. Tests find the specification's
 `inputs/` at `../clinify-cleanroom-spec` or `$CLINIFY_SPEC_DIR`, and skip those tests otherwise.
-Results here (session 6, polars not installed): 186 passed, 6 skipped. Session 4, with polars: 182
+Results here (session 7, polars not installed): 198 passed, 6 skipped. Session 4, with polars: 182
 passed, 1 skipped; without numpy (polars only) 127 passed, 30 skipped.
 
 Timings (10,000 rows / 800 pages; 10,000 pages): 0.19 s / 0.44 s with numpy, 0.19 s / 0.42 s
@@ -30,34 +34,36 @@ without (budget 5 s each). Details in `IMPLEMENTER_LOG.md`.
 
 ## Next (in order)
 
-1. **Word checks, round 3** (coordinator, Word on macOS and Windows):
+1. **Word checks, round 4** (coordinator, Word on macOS and Windows):
    - `python examples/run_cases.py`, open each case document, export to PDF,
-     `python examples/geometry.py compare <case> <pdf>`. Expected now (session 6, Q-9): pass, with
-     every rule at the reference and every word within 0.27 pt (`IMPLEMENTER_LOG.md`, session 6,
-     table of predictions). The tool now also compares word positions on pages whose words differ.
-   - `python examples/word_checks.py write`, then `r1_rule_c_both` (now the writer's own output;
-     expected as run 2) and the V2-V6 documents as before. V2 matters for Q-9 too: on pages that
-     Word starts, the under-header rule is drawn from the repeated header row's bottom border only.
-     V6 still needs the manual investigation in Word (09 §9.4).
+     `python examples/geometry.py compare <case> <pdf>`. Expected: pass. `demog` is now compared with
+     the padded-row allowance (09 §9.4 step 2): its groups 2-4 and everything below them in the
+     body table should sit 5, 10 and 15 pt higher than the reference (Q23), and the tool expects that;
+     `alt` and `listing` are unchanged from run 3.
+   - `python examples/word_checks.py write`, then:
+     - **`v7_bottom_edge`** (new, V7): export to PDF, `measure v7_bottom_edge <pdf>`. It reports, for
+       `under_titles` and for `end_of_body` on an auto-height and an exact-height (14 pt) table, how
+       far each rule's top is from the bottom of the last row. If a rule is higher (LibreOffice draws
+       the exact-height one 1 pt inside the row), record the offset; it then goes to `QUESTIONS.md`.
+     - `v6_demog`: `measure` should pass (each padded row 9 pt).
+     - V2-V5 and the R1 variants as before (optional: nothing in them changed).
+   - Still open from earlier rounds: Word on Windows.
    - Record results in `word-check/`. Adjust only the calibration constants in
      `src/clinify/defaults.py` (05 §5.9).
-2. **Spec text** (coordinator): Q-8 (body-level `w:sectPr`) and Q-9 (06 §6.6 "exactly one side of
-   one row" no longer holds for rules with a row beneath) may need the spec corrected.
-3. **Schema validation** (coordinator, locally): extract `OfficeOpenXML-XMLSchema-Transitional.zip`
+2. **Schema validation** (coordinator, locally): extract `OfficeOpenXML-XMLSchema-Transitional.zip`
    unmodified, set `CLINIFY_OOXML_SCHEMAS` (optionally add the Part 2 OPC schema folder, separated
    by `os.pathsep`), run `python -m pytest tests/test_schema.py -s`; the output lists any part that
    had no schema.
-4. **CI inputs**: add a read-only token for `atorus-research/clinify-cleanroom-spec` as the
+3. **CI inputs**: add a read-only token for `atorus-research/clinify-cleanroom-spec` as the
    repository secret `SPEC_REPO_TOKEN`. Without it, CI skips every test that needs the input pack
    (cases, parity fixtures, reference PDFs); the other tests run.
 
 ## Known gaps and notes
 
-- Microsoft Word (Mac 16.115.3, runs 1 and 2, 2026-12-12, `word-check/`): V1 matches; page counts
-  match since session 5; V2-V6 and R1 `measure` pass (V6 manual part and the header/footer view not
-  yet done). With the old markup, words below between-row rules were 0.75-2.25 pt high and the rules
-  0.75-2 pt high; session 6 changed the markup (Q-9), not yet checked in Word. Windows Word not yet
-  run.
+- Microsoft Word (Mac 16.115.3, runs 1-3, 2026-12-12/13, `word-check/`): run 3 (session 6 markup)
+  passed `geometry.py compare` for all three cases and every `measure`. Since then (session 7) only
+  `demog`'s padded rows changed (exactly `size`, Q23) and the caption-boundary rule (no case has
+  both a caption and `above_caption`). V7 not yet run. Windows Word not yet run.
 - Schema validation has not been run in this sandbox (ECMA site blocked); the loader is tested on a
   synthetic schema set only.
 - Geometry comparison has been run on Word-exported PDFs once (2026-12-12, see above) and on

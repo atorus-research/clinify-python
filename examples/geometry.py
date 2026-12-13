@@ -26,6 +26,15 @@ written by this library (``examples/run_cases.py``), and checks it against the f
   Abutting segments of one rule (Word draws one per cell) are joined first, on both sides;
 - every font that shows visible text is Courier New, and the text sizes are those of the reference.
 
+Padded rows (09 §9.4 step 2, 05 §5.10; Q23): the library gives a group-padded row exactly ``size``
+of extra space, about 5 pt less than the reference.  For a word or rule in the body table with
+``k`` padded rows at or above it on its page (its own row counts), the expected top is the
+reference top - 5k pt, with a vertical tolerance of ±(tolerance + 0.2k) pt; left edges and rule
+ends keep the plain tolerance.  Items with k = 0, and everything in the page header and footer
+(below the bottom of the body area), are compared unchanged.  The padded rows are given by their
+reference tops in ``PADDED_ROWS`` (only ``demog`` has any).  ``--no-pad-allowance`` turns this off,
+to compare a PDF of the reference itself.
+
 The exit status is 0 when every check passes and 1 otherwise; a report is printed (``--json`` for
 a machine-readable one).
 
@@ -70,6 +79,18 @@ RULE_MAX_HEIGHT = 2.5  # pt (09 §9.3)
 POS_TOL = 0.5  # pt (09 §9.4)
 LINE_GAP = 2.0  # pt: words whose tops differ by less than this are on the same line
 FORMAT_VERSION = 1
+
+# Padded-row allowance (09 §9.4 step 2, 05 §5.10; Q23).
+PAD_SHIFT = 5.0  # pt by which each padded row at or above an item raises it, against the reference
+PAD_TOL = 0.2  # pt of extra vertical tolerance per padded row (fit 13.9 ± 0.15 pt per row, 05 §5.5.4)
+PAD_SAME_ROW = 1.0  # pt: an item whose top is at most this far above a padded row's top is in that row
+# Reference tops of the group-padded rows, per case and 1-based page: the first lines of `demog`
+# groups 2-4 (05 §5.10: 178.58, 229.10, 279.62 expected = reference - 5k for k = 1, 2, 3).  Group 1
+# starts the page and takes rule_to_body instead (Q6), so it is not padded.
+PADDED_ROWS = {"demog": {1: (183.58, 239.10, 294.62)}}
+# Bottom of the body area in the cases (A4 landscape 595.3 pt, bottom margin 1417 twips, 05 §5.3.2):
+# items below it are in the page footer and are never shifted.
+CASE_BODY_BOTTOM = 11906 / 20 - 1417 / 20
 
 # ---------------------------------------------------------------------------
 # words (pdftotext -bbox)
@@ -325,17 +346,43 @@ def _is_white(colour: str) -> bool:
     return colour.lower() == "#ffffff"
 
 
-def compare(ref: dict, got: dict, tol: float = POS_TOL) -> list[str]:
-    """Differences between a reference fixture and an extraction (empty when they agree)."""
+def pad_allowance(case: str) -> Optional[dict]:
+    """The padded-row allowance of ``case`` for ``compare`` (None when the case has no padded rows)."""
+    pages = PADDED_ROWS.get(case)
+    if not pages:
+        return None
+    return {"pages": pages, "body_bottom": CASE_BODY_BOTTOM}
+
+
+def padded_above(pads, body_bottom: float, top: float) -> int:
+    """k of 09 §9.4 step 2: padded rows (reference tops ``pads``) at or above an item at ``top``.
+
+    An item below ``body_bottom`` is in the page footer and gets 0; so does one above every padded
+    row (the page header, the column header, body rows before the first padded row).
+    """
+    if not pads or top >= body_bottom:
+        return 0
+    return sum(1 for p in pads if p <= top + PAD_SAME_ROW)
+
+
+def compare(ref: dict, got: dict, tol: float = POS_TOL, allowance: Optional[dict] = None) -> list[str]:
+    """Differences between a reference fixture and an extraction (empty when they agree).
+
+    ``allowance`` (from ``pad_allowance``) shifts the expected tops of items below padded rows.
+    """
     errors: list[str] = []
     if len(ref["pages"]) != len(got["pages"]):
         errors.append("page count: reference %d, got %d" % (len(ref["pages"]), len(got["pages"])))
     for n, (rp, gp) in enumerate(zip(ref["pages"], got["pages"]), start=1):
-        errors.extend("page %d: %s" % (n, e) for e in _compare_page(rp, gp, tol))
+        pads, bottom = (), float("inf")
+        if allowance is not None:
+            pads = allowance["pages"].get(n, ())
+            bottom = allowance["body_bottom"]
+        errors.extend("page %d: %s" % (n, e) for e in _compare_page(rp, gp, tol, pads, bottom))
     return errors
 
 
-def _compare_page(rp: dict, gp: dict, tol: float) -> list[str]:
+def _compare_page(rp: dict, gp: dict, tol: float, pads=(), body_bottom: float = float("inf")) -> list[str]:
     errs: list[str] = []
     # words: multiset, then pairing within each text by (line, left)
     rl, gl = _lines(rp["words"]), _lines(gp["words"])
@@ -364,23 +411,40 @@ def _compare_page(rp: dict, gp: dict, tol: float) -> list[str]:
             # missing line renumbers every line below it.
             if same and rli != gli:
                 errs.append("word %r on line %d, reference line %d" % (text, gli + 1, rli + 1))
-            dx, dy = gw[1] - rw[1], gw[2] - rw[2]
-            if abs(dx) > tol or abs(dy) > tol:
-                errs.append("word %r at (%.2f, %.2f), reference (%.2f, %.2f): off by (%+.2f, %+.2f)"
-                            % (text, gw[1], gw[2], rw[1], rw[2], dx, dy))
+            k = padded_above(pads, body_bottom, rw[2])
+            ey = rw[2] - PAD_SHIFT * k
+            dx, dy = gw[1] - rw[1], gw[2] - ey
+            if abs(dx) > tol or abs(dy) > tol + PAD_TOL * k:
+                if k:
+                    errs.append("word %r at (%.2f, %.2f), expected (%.2f, %.2f) (reference %.2f - %d padded row(s) x %g):"
+                                " off by (%+.2f, %+.2f), tolerance (%.2f, %.2f)"
+                                % (text, gw[1], gw[2], rw[1], ey, rw[2], k, PAD_SHIFT, dx, dy, tol, tol + PAD_TOL * k))
+                else:
+                    errs.append("word %r at (%.2f, %.2f), reference (%.2f, %.2f): off by (%+.2f, %+.2f)"
+                                % (text, gw[1], gw[2], rw[1], rw[2], dx, dy))
     # rules: each reference rule matched once
     pool = [r for r in merge_rules(gp["rules"]) if not _is_white(r[4])]
     for r in (r for r in merge_rules(rp["rules"]) if not _is_white(r[4])):
+        k = padded_above(pads, body_bottom, r[1])
+        ey = r[1] - PAD_SHIFT * k
+        ytol = tol + PAD_TOL * k
         best = None
         for j, g in enumerate(pool):
             if g[4] != r[4]:
                 continue
-            d = max(abs(g[1] - r[1]), abs(g[0] - r[0]), abs(g[2] - r[2]))
+            # distance in units of the tolerance, so a shifted top's wider tolerance counts as such
+            d = max(abs(g[1] - ey) / ytol, abs(g[0] - r[0]) / tol, abs(g[2] - r[2]) / tol) if tol > 0 else \
+                max(abs(g[1] - ey), abs(g[0] - r[0]), abs(g[2] - r[2]))
             if best is None or d < best[0]:
                 best = (d, j)
-        if best is None or best[0] > tol:
-            near = "" if best is None else "; nearest differs by %.2f pt" % best[0]
-            errs.append("rule %s from x %.2f to %.2f at top %.2f not found%s" % (r[4], r[0], r[2], r[1], near))
+        if best is None or best[0] > (1.0 if tol > 0 else 0.0):
+            near = ""
+            if best is not None:
+                g = pool[best[1]]
+                near = "; nearest differs by %.2f pt" % max(abs(g[1] - ey), abs(g[0] - r[0]), abs(g[2] - r[2]))
+            where = "at top %.2f" % r[1] if not k else "at top %.2f (reference %.2f - %d padded row(s) x %g)" % (
+                ey, r[1], k, PAD_SHIFT)
+            errs.append("rule %s from x %.2f to %.2f %s not found%s" % (r[4], r[0], r[2], where, near))
         else:
             pool.pop(best[1])
     for g in pool:
@@ -470,6 +534,8 @@ def main(argv: Optional[list[str]] = None) -> int:
     co.add_argument("--fixtures", default=str(DEFAULT_FIXTURES))
     co.add_argument("--json", action="store_true", help="print the result as JSON")
     co.add_argument("--tolerance", type=float, default=POS_TOL, help="position tolerance in pt (default 0.5)")
+    co.add_argument("--no-pad-allowance", action="store_true",
+                    help="compare padded rows at the reference positions (for a PDF of the reference itself)")
     a = ap.parse_args(argv)
 
     if a.cmd == "extract":
@@ -487,13 +553,17 @@ def main(argv: Optional[list[str]] = None) -> int:
 
     ref = load_fixture(a.case, pathlib.Path(a.fixtures))
     got = extract(pathlib.Path(a.pdf))
-    errors = compare(ref, got, a.tolerance)
+    allowance = None if a.no_pad_allowance else pad_allowance(a.case)
+    errors = compare(ref, got, a.tolerance, allowance)
     if a.json:
         print(json.dumps({"case": a.case, "pdf": str(a.pdf), "tools": got["tools"], "passed": not errors,
-                          "differences": errors}, indent=1))
+                          "pad_allowance": allowance is not None, "differences": errors}, indent=1))
     else:
         print("%s: %s (%d pages; %s; %s)" % (a.case, "PASS" if not errors else "FAIL", len(got["pages"]),
                                             got["tools"]["words"], got["tools"]["rules"]))
+        if allowance is not None:
+            print("  (padded-row allowance of 09 §9.4 step 2: %g pt per padded row at or above an item, "
+                  "tolerance +%g pt per row)" % (PAD_SHIFT, PAD_TOL))
         for e in errors:
             print("  " + e)
     return 0 if not errors else 1

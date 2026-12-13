@@ -77,7 +77,6 @@ class PageSetup:
 # calibration constants (05 §5.9) -- adjust only here
 
 BODY_ROW_EXTRA = 4  # twips of paragraph space after body rows
-GROUP_PAD_BASE = 5.0  # pt; Q17/V6: origin of the extra space above padded rows still to be found in Word
 HEADER_OUTER = 9.0  # pt
 HEADER_INNER = 5.0  # pt
 LABEL_ABOVE = 9.0  # pt

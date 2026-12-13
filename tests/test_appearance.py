@@ -198,13 +198,13 @@ def test_spacing_functions_override_looks():
     df = frame({"g": ["a", "a", "b", "b"], "v": ["1", "2", "3", "4"]})
     ct = c.clintable(df).clin_group_pad("g", size=9).clin_header_pad(rule_to_body=6)
     _, body = grids(ct)[0]
-    assert [r.cells[0].margin_top for r in body] == [6, 0, 14, 0]
+    assert [r.cells[0].margin_top for r in body] == [6, 0, 9, 0]  # exactly size (Q23)
     ct2 = ct.clin_part_style(body=Look(space_above=2))
     _, body = grids(ct2)[0]
     assert [r.cells[0].margin_top for r in body] == [6, 2, 11, 2]
     ct3 = c.clintable(df).clin_group_pad("g", when="notempty")
     _, body = grids(ct3)[0]
-    assert [r.cells[0].margin_top for r in body] == [0, 14, 14, 14]
+    assert [r.cells[0].margin_top for r in body] == [0, 9, 9, 9]
 
 
 def test_header_margins_and_pad():
@@ -218,3 +218,22 @@ def test_header_margins_and_pad():
     padded = three.clin_header_pad(above=2, rows=[2]).clin_header_pad(below=1)
     g, _ = grids(padded)[0]
     assert [(r.cells[0].margin_top, r.cells[0].margin_bottom) for r in g.header_rows] == [(9, 1), (2, 1), (5, 1)]
+
+
+def test_grid_rows_carry_rules_below_to_cells_beneath():
+    """03 §3.5.1 step 5 (Q22): a rule between two rows is also the `rule_above` of the cells directly
+    beneath it over the same columns; outer-edge rules are not copied."""
+    df = frame({"a": ["1", "2"], "b": ["3", "4"], "c": ["5", "6"]})
+    ct = (c.clintable(df).clin_column_headers(a="A", b=["Span", "B"], c=["Span", "C"])
+          .clin_rules(end_of_body=c.Rule(1)))
+    r = TableRenderer(ct.spec, c.PageSetup())
+    g = r.page_grid(r.plan[0])
+    rows = list(g.rows)
+    spanner, bottom, first, last = rows[0], rows[1], rows[2], rows[3]
+    assert [x.text for x in spanner.cells] == ["", "Span"]
+    assert [x.rule_below for x in spanner.cells] == [None, c.Rule(1)]
+    assert [x.rule_above for x in bottom.cells] == [None, c.Rule(1), c.Rule(1)]
+    grey = c.Rule(1, "#666666")
+    assert all(x.rule_below == grey for x in bottom.cells)
+    assert all(x.rule_above == grey for x in first.cells)
+    assert all(x.rule_above is None and x.rule_below == c.Rule(1) for x in last.cells)

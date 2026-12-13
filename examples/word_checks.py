@@ -1,4 +1,4 @@
-"""Test documents for the Word verification items V2-V6 (spec 09 §9.4), and measurement of the
+"""Test documents for the Word verification items V2-V7 (spec 09 §9.4), and measurement of the
 PDFs that Microsoft Word exports from them.
 
 Two commands::
@@ -14,15 +14,16 @@ each, to ``examples/out/word-checks/``.  ``SPEC_DIR`` (default ``../clinify-clea
 reports what can be measured automatically, in the style of ``geometry.py compare``.  ``ITEM`` is
 the document's file name without ``.docx`` (for example ``v3_header_leading``).  The exit status is
 0 when every automatic check passes, 1 otherwise; items whose result is a recording rather than a
-pass/fail (where Word divides a long group, the mechanism of V6) exit 0 and print the values.
+pass/fail (where Word divides a long group) exit 0 and print the values.
 
 Words come from ``pdftotext -bbox`` and rules from the page content streams (both via
 ``geometry.py``).  Positions are in points from the top left of the page.
 
 The ``r1_rule_*`` documents are not part of 09 §9.4: they are a diagnostic for the question about
 rule positions in Word (QUESTIONS.md Q-9).  Each writes the same table with its between-row rules
-on a different side of the row boundary.  Since Q-9 the writer produces ``r1_rule_c_both`` (both
-sides); ``r1_rule_a_bottom`` is the earlier markup of 06 §6.6, kept as the control.
+on a different side of the row boundary.  Since Q-9 (spec Q22) the writer produces
+``r1_rule_c_both`` (both sides); ``r1_rule_a_bottom`` is the earlier one-sided markup, kept as the
+control.
 """
 
 from __future__ import annotations
@@ -44,7 +45,6 @@ sys.path[:0] = [str(HERE.parent / "src"), str(HERE.parent / "tests"), str(HERE)]
 
 import clinify  # noqa: E402
 from clinify import Look, PageSetup, Rule, clindoc, clintable  # noqa: E402
-from clinify import defaults as D  # noqa: E402
 
 import geometry as G  # noqa: E402
 
@@ -327,37 +327,156 @@ def dash_patterns(pdf: pathlib.Path) -> list[list[str]]:
 
 
 # ---------------------------------------------------------------------------
-# V6: origin of the extra space above padded rows (Q17)
+# V6: space above padded rows (Q17; closed by Q23: exactly `size`)
+
+V6_SIZE = 9.0  # demog: clin_group_pad(size=9)
+
+
+def _body_lines(page: dict, below: float, above: float) -> dict:
+    """{line top: words} of the words whose tops lie between ``below`` and ``above``."""
+    lines: dict = {}
+    for w in page["words"]:
+        if below < w[2] < above:
+            key = next((k for k in lines if abs(k - w[2]) < G.LINE_GAP), w[2])
+            lines.setdefault(key, []).append(w)
+    return lines
 
 
 def measure_v6(data: dict) -> tuple[list[str], list[str]]:
-    """Body line tops of demog and the gaps above the padded rows."""
-    notes = []
+    """Body line tops of demog and the space above the padded rows: exactly `size` since Q23."""
+    errors, notes = [], []
     page = data["pages"][0]
     rules = [r for r in G.merge_rules(page["rules"]) if r[4].lower() == "#666666"]
     if len(rules) < 2:
         return ["header rules not found"], notes
     header_rule = rules[1]
     foot = min((r[1] for r in G.merge_rules(page["rules"]) if r[1] > 400), default=1e9)
-    words = [w for w in page["words"] if header_rule[3] < w[2] < foot]
-    lines: dict = {}
-    for w in words:
-        key = next((k for k in lines if abs(k - w[2]) < G.LINE_GAP), w[2])
-        lines.setdefault(key, []).append(w)
+    lines = _body_lines(page, header_rule[3], foot)
     tops = sorted(lines)
+    if len(tops) < 3:
+        return ["body lines not found"], notes
     notes.append("header rule %.2f-%.2f; first body line top %.2f (%.2f below the rule's bottom)" % (
         header_rule[1], header_rule[3], tops[0], tops[0] - header_rule[3]))
     gaps = [b - a for a, b in zip(tops, tops[1:])]
     plain = statistics.median(gaps)
     notes.append("unpadded line pitch (median): %.2f pt" % plain)
+    padded = 0
     for a, b in zip(tops, tops[1:]):
-        first = min(lines[b], key=lambda w: w[1])
         if b - a > plain + 2:
-            notes.append("padded row at %.2f (%s ...): %.2f pt above the unpadded pitch" % (
-                b, " ".join(w[0] for w in sorted(lines[b], key=lambda w: w[1])[:3]), b - a - plain))
-    notes.append("size = 9: v6_demog_base0 asks Word for 9 pt above padded rows, v6_demog_base5 for 14 pt; "
-                 "the reference shows about 14 (05 §5.5.4)")
-    return [], notes
+            padded += 1
+            extra = b - a - plain
+            line = "padded row at %.2f (%s ...): %.2f pt above the unpadded pitch, expected %.2f (size)" % (
+                b, " ".join(w[0] for w in sorted(lines[b], key=lambda w: w[1])[:3]), extra, V6_SIZE)
+            (errors.append(line + "; differs by %.2f" % (extra - V6_SIZE)) if abs(extra - V6_SIZE) > TOL
+             else notes.append(line))
+    if padded != 3:
+        errors.append("%d padded rows found, demog has 3" % padded)
+    notes.append("the reference shows about 14 pt (size + 5); the library follows Word (Q23, 05 §5.5.4)")
+    return errors, notes
+
+
+# ---------------------------------------------------------------------------
+# V7: rules on the bottom outer edge of a table (06 §6.6, design-rationale §4)
+
+V7_TITLES = [("V7-title-1", "Page {PAGE} of {NUMPAGES}"), "V7-title-2", "V7-title-3"]
+V7_ROWS = 5
+V7_EXACT = 14.0  # pt, body row height of the second table (exact, like `alt`)
+
+
+def v7_token(t: int, r: int) -> str:
+    return "T%dR%d" % (t, r)
+
+
+def build_v7():
+    tables = []
+    for t, height in ((1, None), (2, V7_EXACT)):
+        df = _frame({"a": [v7_token(t, r) for r in range(1, V7_ROWS + 1)], "b": ["body"] * V7_ROWS})
+        ct = (
+            clintable(df)
+            .clin_column_headers(a="V7-table-%d" % t, b="Column")
+            .clin_rules(end_of_body=Rule(1))
+        )
+        if height is not None:
+            ct = ct.clin_row_height(body=height, rule="exact")
+        tables.append(ct)
+    return (
+        clindoc(tables)
+        .clin_add_titles(V7_TITLES)
+        .clin_add_footnotes(["V7: under_titles and end_of_body set to Rule(1); no caption"])
+        .clin_rules(under_titles=Rule(1))
+    )
+
+
+def _next_rule(rules: list, after: float) -> Optional[tuple]:
+    below = [r for r in rules if r[1] > after]
+    return min(below, key=lambda r: r[1]) if below else None
+
+
+def _outer_edge(name: str, tops: list[float], rules: list, errors: list, notes: list) -> None:
+    """The rule below the last of the uniform rows with line tops ``tops`` against row top + height.
+
+    The row height is the measured pitch of the rows (median distance between successive line
+    tops); the last row ends one pitch below its own line top.
+    """
+    if len(tops) < 3:
+        errors.append("%s: rows not found" % name)
+        return
+    pitch = statistics.median([b - a for a, b in zip(tops, tops[1:])])
+    exp = tops[-1] + pitch
+    r = _next_rule(rules, tops[-1])
+    if r is None:
+        errors.append("%s: no rule below the last row (line top %.2f)" % (name, tops[-1]))
+        return
+    line = "%s: rule top %.2f (%.2f thick, %s), expected %.2f (last row line top %.2f + row pitch %.2f)" % (
+        name, r[1], r[3] - r[1], r[4], exp, tops[-1], pitch)
+    (errors.append(line + "; differs by %.2f" % (r[1] - exp)) if abs(r[1] - exp) > TOL else notes.append(line))
+
+
+def measure_v7(data: dict) -> tuple[list[str], list[str]]:
+    """Each bottom-outer-edge rule's top against the bottom of the last row (row top + its height)."""
+    errors, notes = [], []
+    seen = set()
+    for n, page in enumerate(data["pages"], start=1):
+        tops = {w[0]: w[2] for w in page["words"]}
+        rules = G.merge_rules(page["rules"])
+        titles = [tops.get(w) for w in ("V7-title-1", "V7-title-2", "V7-title-3")]
+        if None in titles:
+            errors.append("page %d: title lines not found" % n)
+        else:
+            _outer_edge("page %d under_titles" % n, titles, rules, errors, notes)
+        for t in (1, 2):
+            body = [tops.get(v7_token(t, r)) for r in range(1, V7_ROWS + 1)]
+            if None in body:
+                continue
+            seen.add(t)
+            # the first body row carries rule_to_body above its text, so the pitch is taken from rows 2..
+            # table 2: recorded only (text in an exact row need not sit at its top); judged below
+            _outer_edge("page %d end_of_body (table %d, %s rows)" % (n, t, "auto" if t == 1 else "exact %g pt, from the text" % V7_EXACT),
+                        body[1:], rules, errors if t == 1 else notes, notes)
+            if t == 2:
+                pitch = statistics.median([b - a for a, b in zip(body[1:], body[2:])])
+                line = "page %d table 2: body row pitch %.2f, expected %.2f (exact)" % (n, pitch, V7_EXACT)
+                (errors.append(line) if abs(pitch - V7_EXACT) > TOL else notes.append(line))
+                # Exact rows: the text need not sit at the row top, so the row bottom is also taken
+                # from the layout: the first body row starts at the bottom of the under-header rule
+                # (05 §5.5.2) and each row is exactly V7_EXACT tall.
+                grey = [r for r in rules if r[4].lower() == "#666666" and r[3] <= body[0]]
+                end = _next_rule(rules, body[-1])
+                if grey and end is not None:
+                    start = max(grey, key=lambda r: r[1])[3]
+                    exp = start + V7_ROWS * V7_EXACT
+                    line = ("page %d end_of_body (table 2, from the layout): rule top %.2f, expected %.2f "
+                            "(under-header rule bottom %.2f + %d x %g)" % (n, end[1], exp, start, V7_ROWS, V7_EXACT))
+                    (errors.append(line + "; differs by %.2f" % (end[1] - exp)) if abs(end[1] - exp) > TOL
+                     else notes.append(line))
+                else:
+                    errors.append("page %d table 2: under-header rule or end-of-body rule not found" % n)
+    for t in (1, 2):
+        if t not in seen:
+            errors.append("table %d not found" % t)
+    notes.append("a rule higher than expected by 0.75-2 pt is what a one-sided rule between rows showed "
+                 "(Q22); record the offset and raise it in QUESTIONS.md")
+    return errors, notes
 
 
 # ---------------------------------------------------------------------------
@@ -520,19 +639,28 @@ one combination per page (named in the header, e.g. `dotted-0p25`), each drawn a
 and run `measure`: it reports the thickness of the lines drawn at each position and checks that
 solid, dotted and dashed rules are drawn at their width (±0.25 pt). Double rules are listed for a
 judgement by hand."""),
-    "v6_demog_base0": ("V6", measure_v6, """\
-The `demog` case written with `GROUP_PAD_BASE` = 0 (the writer asks Word for exactly 9 pt of top cell
-margin on the three padded rows). Measure the padded rows: `measure` lists the body line tops and
-how much more than the unpadded pitch each padded row takes. Then follow 09 §9.4 V6 in Word:
-inspect the table, cell and paragraph settings of a padded row, change one at a time, re-measure,
-and record what adds space above the text. `v6_demog_base5.docx` is the same with the current
-constant (5 pt), for comparison."""),
-    "v6_demog_base5": ("V6", measure_v6, "Control for V6: `demog` with the current `GROUP_PAD_BASE` (5 pt)."),
+    "v6_demog": ("V6", measure_v6, """\
+V6 is closed (09 §9.4; Q23): a padded row gets exactly `size`. This is the `demog` case as the
+writer now writes it (top cell margin 180 twips, 9 pt, on the three padded rows). `measure` lists
+the body line tops and checks that each padded row takes 9 pt (±0.5) more than the unpadded pitch,
+as Word did in run 3 for `v6_demog_base0`. The reference shows about 14 pt; that difference is
+expected (05 §5.5.4) and allowed for by `geometry.py compare`."""),
+    "v7_bottom_edge": ("V7", measure_v7, """\
+Rules on the bottom outer edge of a table, which no case draws (09 §9.4 V7). Two pages: three title
+lines with `under_titles = Rule(1)` (the bottom border of the last title row, in the page header),
+and on each page a five-row table with `end_of_body = Rule(1)` and no caption (the bottom border of
+the last body row, with no row beneath). Table 1 (`T1R1`..`T1R5`) has auto row heights; table 2
+(`T2R1`..`T2R5`) has exact 14 pt body rows, so its rows are taller than their text. `measure` checks
+that each rule's top is at the bottom of the last row, within 0.5 pt, and reports the offset: for
+the titles and table 1, the last row's line top + the measured row pitch; for table 2, the bottom of
+the under-header rule (where the first body row starts) + 5 x 14 pt (the line-based value is
+listed too); a rule 0.75-2 pt higher is what a one-sided rule between
+rows showed before Q22. If it is higher, record the offset (and raise it in `QUESTIONS.md`)."""),
     "r1_rule_a_bottom": ("R1", measure_r1, """\
 Not a 09 §9.4 item: the diagnostic for QUESTIONS.md Q-9 (rules drawn higher in Word). A group label
 row, a two-row header with a spanner rule and four body rows, laid out like `listing`. Variant A is
 the markup of 06 §6.6 as written (each rule between two rows is the bottom border of the upper
-row), which the writer produced before Q-9; kept as the control. `measure` reports each rule's top
+row), which the writer produced before Q-9 (spec Q22); kept as the control. `measure` reports each rule's top
 against the text above it (reference: rule directly below the cell's bottom margin) and the gap to
 the text below."""),
     "r1_rule_b_top": ("R1", measure_r1, """\
@@ -566,15 +694,10 @@ def write_all(spec: pathlib.Path, out: pathlib.Path) -> list[str]:
     if (inputs / "cases" / "demog" / "data.csv").is_file():
         from cases import build_demog
 
-        before = D.GROUP_PAD_BASE
-        try:
-            D.GROUP_PAD_BASE = 0.0
-            save("v6_demog_base0", build_demog(inputs), CASE_PAGE)
-        finally:
-            D.GROUP_PAD_BASE = before
-        save("v6_demog_base5", build_demog(inputs), CASE_PAGE)
+        save("v6_demog", build_demog(inputs), CASE_PAGE)
     else:
         print("V6 skipped: %s not found (pass the spec directory)" % (inputs / "cases" / "demog"))
+    save("v7_bottom_edge", build_v7())
     rewrite_docx(save("r1_rule_a_bottom", build_r1()), "bottom")
     rewrite_docx(save("r1_rule_b_top", build_r1()), "top")
     save("r1_rule_c_both", build_r1())
@@ -584,7 +707,7 @@ def write_all(spec: pathlib.Path, out: pathlib.Path) -> list[str]:
 
 def readme(written: list[str]) -> str:
     lines = [
-        "# Word check documents (spec 09 §9.4, V2-V6)",
+        "# Word check documents (spec 09 §9.4, V2-V7)",
         "",
         "Generated by `python examples/word_checks.py write`; do not edit. For each document: open it in",
         "Microsoft Word (record any repair prompt), export it with Word's own Save As PDF next to it",
@@ -626,7 +749,7 @@ def measure(item: str, pdf: pathlib.Path, as_json: bool) -> int:
 def main(argv: Optional[list[str]] = None) -> int:
     ap = argparse.ArgumentParser(prog="word_checks", description=__doc__.split("\n\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
-    wr = sub.add_parser("write", help="write the V2-V6 documents and their README")
+    wr = sub.add_parser("write", help="write the V2-V7 documents and their README")
     wr.add_argument("spec_dir", nargs="?", help="clinify-cleanroom-spec checkout (default: ../clinify-cleanroom-spec)")
     wr.add_argument("--out", default=str(DEFAULT_OUT))
     me = sub.add_parser("measure", help="measure a PDF exported by Word from one of the documents")

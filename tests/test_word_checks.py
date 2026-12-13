@@ -1,4 +1,4 @@
-"""The Word check documents of examples/word_checks.py (09 §9.4, V2-V6) are written and well formed."""
+"""The Word check documents of examples/word_checks.py (09 §9.4, V2-V7) are written and well formed."""
 
 from __future__ import annotations
 
@@ -32,7 +32,7 @@ def written(tmp_path_factory):
 
 def test_all_items_written_with_readme(written):
     out, names = written
-    expected = {"v2_auto_page", "v3_header_leading", "v4_header_footer", "v5_rule_widths",
+    expected = {"v2_auto_page", "v3_header_leading", "v4_header_footer", "v5_rule_widths", "v7_bottom_edge",
                 "r1_rule_a_bottom", "r1_rule_b_top", "r1_rule_c_both"}
     assert expected <= {n[:-5] for n in names}
     readme = (out / "README.md").read_text()
@@ -44,10 +44,107 @@ def test_all_items_written_with_readme(written):
         assert len(list(root.iter(W + "sectPr"))) == 1
 
 
-def test_v6_constant_restored(written):
-    from clinify import defaults as D
+def test_v6_padding_exactly_size(written):
+    """V6 closed (Q23): the demog document asks Word for exactly 9 pt above padded rows."""
+    out, names = written
+    if "v6_demog.docx" not in names:
+        pytest.skip("demog input not available")
+    tbl = _doc(out / "v6_demog.docx").find(f"{W}body/{W}tbl")
+    tops = set()
+    for tr in tbl.findall(W + "tr"):
+        m = tr.find(f"{W}tc/{W}tcPr/{W}tcMar/{W}top")
+        if m is not None:
+            tops.add(m.get(W + "w"))
+    assert "180" in tops and "280" not in tops
 
-    assert D.GROUP_PAD_BASE == 5.0
+
+def _line_words(spec):
+    """Synthetic pdftotext words: [(text, x, top)] -> [text, x, top, x + 10, top + 8]."""
+    return [[t, x, y, x + 10, y + 8] for t, x, y in spec]
+
+
+def test_measure_v6():
+    pitch = 10.45
+    tops, y = [], 140.0
+    for i in range(10):
+        if i in (3, 6, 8):
+            y += 9.0
+        tops.append(y)
+        y += pitch
+    words = _line_words([("w%d" % i, 80, t) for i, t in enumerate(tops)])
+    rules = [[70, 70, 770, 71, "#666666"], [70, 131, 770, 132, "#666666"], [70, 549, 770, 550, "#000000"]]
+    errors, notes = word_checks.measure_v6({"pages": [{"words": words, "rules": rules}]})
+    assert errors == [] and sum("padded row" in n for n in notes) == 3
+    words[6][2] += 1.0  # 10 pt instead of 9
+    errors, _ = word_checks.measure_v6({"pages": [{"words": words, "rules": rules}]})
+    assert len(errors) == 1 and "differs by 1.00" in errors[0]
+
+
+def test_v7_markup(written):
+    """V7: under_titles on the last title row and end_of_body on the last body row, bottom only."""
+    out, _ = written
+    path = out / "v7_bottom_edge.docx"
+    root = _doc(path)
+    tables = root.find(W + "body").findall(W + "tbl")
+    assert len(tables) == 2
+    for tbl in tables:
+        trs = tbl.findall(W + "tr")
+        last = trs[-1]
+        sides = {tuple(sorted(x.tag[len(W):] for x in tc.find(f"{W}tcPr/{W}tcBorders")))
+                 for tc in last.findall(W + "tc")}
+        assert sides == {("bottom",)}
+        b = last.find(f"{W}tc/{W}tcPr/{W}tcBorders/{W}bottom")
+        assert (b.get(W + "val"), b.get(W + "sz"), b.get(W + "color")) == ("single", "8", "000000")
+    heights = [tr.find(f"{W}trPr/{W}trHeight") for tr in tables[1].findall(W + "tr")]
+    assert heights[-1].get(W + "val") == "280" and heights[-1].get(W + "hRule") == "exact"
+    with zipfile.ZipFile(path) as z:
+        hdr = ET.fromstring(z.read("word/header1.xml"))
+    trs = hdr.find(W + "tbl").findall(W + "tr")
+    assert len(trs) == 3
+    assert trs[-1].find(f".//{W}tcBorders/{W}bottom") is not None
+    assert all(tr.find(f".//{W}tcBorders") is None for tr in trs[:-1])
+
+
+def _v7_page(t, body_pitch, title_rule_off=0.0, body_rule_off=0.0):
+    """Synthetic V7 page: rules at the bottom of the last row (plus the given offsets)."""
+    titles = [36.0, 46.25, 56.5]
+    head_bottom = 101.0  # bottom of the under-header rule: the first body row starts here
+    if t == 1:  # auto rows: the text at the row top, the first row 6 pt lower (rule_to_body)
+        body = [head_bottom + 6] + [head_bottom + 6 + body_pitch * i for i in range(1, 5)]
+        end = body[-1] + body_pitch
+    else:  # exact rows: the text 1 pt below each row top
+        body = [head_bottom + 1 + body_pitch * i for i in range(5)]
+        end = head_bottom + 5 * word_checks.V7_EXACT
+    words = _line_words([("V7-title-%d" % (i + 1), 80, y) for i, y in enumerate(titles)]
+                        + [(word_checks.v7_token(t, r + 1), 80, y) for r, y in enumerate(body)])
+    rules = [[70, titles[-1] + 10.25 + title_rule_off, 770, titles[-1] + 11.25 + title_rule_off, "#000000"],
+             [70, 72, 770, 73, "#666666"],
+             [70, head_bottom - 1, 770, head_bottom, "#666666"],
+             [70, end + body_rule_off, 770, end + 1 + body_rule_off, "#000000"],
+             [70, 549, 770, 550, "#000000"]]
+    return {"words": words, "rules": rules}
+
+
+def test_measure_v7():
+    pages = [_v7_page(1, 10.45), _v7_page(2, 14.0)]
+    errors, notes = word_checks.measure_v7({"pages": pages})
+    assert errors == [], errors
+    assert sum("under_titles" in n for n in notes) == 2 and sum("end_of_body" in n for n in notes) == 3
+    # a rule drawn 1 pt higher than the bottom of the last row is reported with its offset
+    pages = [_v7_page(1, 10.45, body_rule_off=-1.0), _v7_page(2, 14.0, title_rule_off=-0.75)]
+    errors, _ = word_checks.measure_v7({"pages": pages})
+    assert len(errors) == 2
+    assert "end_of_body (table 1" in errors[0] and "differs by -1.00" in errors[0]
+    assert "page 2 under_titles" in errors[1] and "differs by -0.75" in errors[1]
+    # table 2 is judged from the layout (under-header rule + 5 x 14 pt), not from its text
+    errors, notes = word_checks.measure_v7({"pages": [_v7_page(1, 10.45), _v7_page(2, 14.0, body_rule_off=-1.0)]})
+    assert len(errors) == 1 and "table 2, from the layout" in errors[0] and "differs by -1.00" in errors[0]
+    assert any("from the text" in n for n in notes)
+    # an exact-height table whose rows Word did not make 14 pt
+    errors, _ = word_checks.measure_v7({"pages": [_v7_page(1, 10.45), _v7_page(2, 12.0)]})
+    assert any("expected 14.00 (exact)" in e for e in errors)
+    errors, _ = word_checks.measure_v7({"pages": [_v7_page(1, 10.45)]})
+    assert errors == ["table 2 not found"]
 
 
 def _between_row_borders(root):

@@ -174,14 +174,14 @@ def test_demog_rows(case_docs):
     ruled = [text_of(tc) for tc in cells(head[0]) if tc.find(f".//{W}tcBorders/{W}bottom") is not None]
     assert ruled == ["Xanomeline"]
     assert all(a(tc.find(f".//{W}tcBorders/{W}top"), "color") == "666666" for tc in cells(head[0]))
-    # margins: header 180/100 then 100/180; body: rule_to_body 120 on row 1, pad 280 on group starts
+    # margins: header 180/100 then 100/180; body: rule_to_body 120 on row 1, pad 180 (exactly size, Q23) on group starts
     assert [(a(tc.find(f".//{W}tcMar/{W}top"), "w"), a(tc.find(f".//{W}tcMar/{W}bottom"), "w")) for tc in cells(head[0])][0] == ("180", "100")
     assert [(a(tc.find(f".//{W}tcMar/{W}top"), "w"), a(tc.find(f".//{W}tcMar/{W}bottom"), "w")) for tc in cells(head[1])][0] == ("100", "180")
     tops = []
     for tr in body:
         m = cells(tr)[0].find(f".//{W}tcMar/{W}top")
         tops.append(None if m is None else a(m, "w"))
-    assert tops == ["120", None, None, "280", None, None, None, "280", None, None, None, "280"] + [None] * 5
+    assert tops == ["120", None, None, "180", None, None, None, "180", None, None, None, "180"] + [None] * 5
     # centred header text and centred pbo/low/high body text
     assert all(a(tc.find(f".//{W}jc"), "val") == "center" for tc in cells(head[1]))
     jc = [None if tc.find(f".//{W}jc") is None else a(tc.find(f".//{W}jc"), "val") for tc in cells(body[0])]
@@ -408,8 +408,8 @@ def _sides(tr):
 
 
 def test_between_row_rules_on_both_sides(small):
-    """Q-9: a rule with a row beneath it in the same table is written, identically, as the bottom
-    border of the upper cells and the top border of the cells beneath (R1 variant C)."""
+    """06 §6.6 (Q22, our Q-9): a rule with a row beneath it in the same table is written, identically,
+    as the bottom border of the upper cells and the top border of the cells beneath (R1 variant C)."""
     red = c.Rule(2, "#FF0000")
     ct = c.clintable(small).clin_rules(end_of_body=red)
     tbl = body_tables(xml(write(ct)))[0]
@@ -433,6 +433,45 @@ def test_between_row_rules_on_both_sides(small):
     ct = ct.clin_rules(above_caption=c.Rule(1, "#0000FF"))
     trs = rows(body_tables(xml(write(ct)))[0])
     assert a(trs[-1].find(f".//{W}tcBorders/{W}top"), "color") == "0000FF"
+
+
+def _border_xml(tc, side):
+    el = tc.find(f".//{W}tcBorders/{W}{side}")
+    return None if el is None else ET.tostring(el).replace(side.encode(), b"SIDE")
+
+
+def test_one_rule_per_caption_boundary():
+    """06 §6.6: the boundary between the last body row and the caption carries one rule, on both sides.
+    `above_caption` wins over `end_of_body` there; `end_of_body` alone is carried onto the caption."""
+    grouped = frame({"g": ["G"] * 3, "cap": ["Cap"] * 3, "a": ["1", "2", "3"], "b": ["x", "y", "z"]})
+    base = c.clintable(grouped).clin_group_by("g", caption_by="cap")
+    red, blue = c.Rule(2, "#FF0000"), c.Rule(1, "#0000FF", "dashed")
+    for rules, colour in (({"end_of_body": red, "above_caption": blue}, "0000FF"),
+                          ({"above_caption": blue}, "0000FF"),
+                          ({"end_of_body": red}, "FF0000")):
+        trs = rows(body_tables(xml(write(base.clin_rules(**rules))))[0])
+        last, cap = trs[-2], trs[-1]
+        assert text_of(cap) == "Cap"
+        assert _sides(cap) == [("top",)]
+        assert _sides(last) == [("bottom",)] * len(cells(last)), rules
+        top = _border_xml(cells(cap)[0], "top")
+        assert a(cells(cap)[0].find(f".//{W}tcBorders/{W}top"), "color") == colour
+        assert all(_border_xml(tc, "bottom") == top for tc in cells(last)), rules
+    # neither rule: nothing on that boundary
+    trs = rows(body_tables(xml(write(base.clin_rules(end_of_body=None, above_caption=None))))[0])
+    assert _sides(trs[-1]) == [()] and all(s == () for s in _sides(trs[-2]))
+
+
+def test_outer_edge_rules_one_side(small):
+    """06 §6.6: rules on a table's outer edge stay on their one edge (V7 checks them in Word)."""
+    ct = c.clintable(small).clin_add_titles(["T1", "T2"]).clin_rules(under_titles=c.Rule(1), end_of_body=c.Rule(1))
+    data = write(ct)
+    trs = rows(body_tables(xml(data))[0])
+    assert _sides(trs[-1]) == [("bottom",)] * len(cells(trs[-1]))
+    with zipfile.ZipFile(io.BytesIO(data)) as z:
+        hdr = ET.fromstring(z.read("word/header1.xml"))
+    trs = hdr.find(f"{W}tbl").findall(W + "tr")
+    assert [_sides(tr) for tr in trs] == [[()], [("bottom",)]]
 
 
 def test_carry_rules_partial_cover():

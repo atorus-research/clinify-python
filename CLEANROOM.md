@@ -1,7 +1,7 @@
 # Clean-room rules for this repository
 
 Everyone who writes code here follows `PROCESS.md` in the specification repository
-(`atorus-research/clinify-cleanroom-spec`, tag `spec-v1`), in the **Implementer** role.
+(`atorus-research/clinify-cleanroom-spec`, tag `spec-v2`), in the **Implementer** role.
 
 - Allowed sources: that repository's `spec/`, `inputs/`, `QUESTIONS.md`; ECMA-376, [MS-OI29500] and
   [MS-DOCX]; documentation for Python, numpy, pandas, polars and the Python packaging tools.

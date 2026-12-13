@@ -3,8 +3,7 @@
 from __future__ import annotations
 
 import re
-from dataclasses import replace
-from typing import BinaryIO, Iterable, Iterator, Optional
+from typing import BinaryIO, Optional
 
 from .. import defaults as D
 from ..errors import ClinifyError
@@ -15,7 +14,10 @@ from ..render.grid import (
     LookResolver,
     TableRenderer,
     effective_house,
+    carry_rules,
+    chain_rows,
     effective_rules,
+    ruled_spans,
     text_block_rows,
 )
 from .package import CONTENT_TYPES, DOCUMENT_RELS, PACKAGE_RELS, Package, core_xml
@@ -45,69 +47,6 @@ def rule_xml(side: str, rule: Rule) -> str:
     return '<w:%s w:val="%s" w:sz="%d" w:space="0" w:color="%s"/>' % (
         side, _BORDER_STYLE[rule.style], sz, rule.color.lstrip("#"),
     )
-
-
-# ---------------------------------------------------------------------------
-# rules between rows (06 §6.6 as changed by QUESTIONS.md Q-9)
-#
-# 06 §6.6 writes every rule on exactly one side of one row.  Word (word-check/, runs 1 and 2) gives
-# a w:bottom border of a row no space of its own: it draws the line from the row's lower edge down
-# into the row beneath, over that row's top cell margin, and moves the text below only when the
-# margin is narrower than the line.  A w:top border instead takes its width above the cell's
-# content.  The reference documents have every rule taking its width between the rows (05 §5.5.2),
-# so each rule that has a row beneath it in the same table is also written, identically, as the
-# w:top border of the cells beneath it over the same columns ("both sides"; R1 variant C, which Word
-# placed at the reference positions).  The two borders on the shared edge are equal, so the
-# conflict rule of ECMA-376 §17.4.66 cannot change what is drawn.  The bottom border stays, so a
-# rule is still drawn where the row beneath is not the one written after it (a header row that
-# Word repeats on a page it starts) or does not lie wholly under the rule.
-
-
-def ruled_spans(row: GridRow) -> Optional[list]:
-    """(first grid column, end column, rule below) of each cell of ``row``; None if no rule below."""
-    cells = row.cells
-    for c in cells:
-        if c.rule_below is not None:
-            break
-    else:
-        return None
-    out = []
-    col = 0
-    for c in cells:
-        out.append((col, col + c.span, c.rule_below))
-        col += c.span
-    return out
-
-
-def carry_rules(spans: Optional[list], row: GridRow) -> GridRow:
-    """``row`` with each rule of the row above (``spans``) copied onto the top of the cells under it.
-
-    A cell gets the rule when every cell above it carries that same rule below; a cell that has a
-    top rule of its own (``above_caption``) keeps it.
-    """
-    if spans is None:
-        return row
-    cells = []
-    col = 0
-    changed = False
-    for c in row.cells:
-        a, z = col, col + c.span
-        col = z
-        if c.rule_above is None:
-            over = [r for s, e, r in spans if s < z and e > a]
-            if over and over[0] is not None and all(r == over[0] for r in over):
-                c = replace(c, rule_above=over[0])
-                changed = True
-        cells.append(c)
-    return replace(row, cells=cells) if changed else row
-
-
-def chain_rows(rows: Iterable[GridRow], spans: Optional[list] = None) -> Iterator[GridRow]:
-    """The rows of one table in order, each carrying the rules of the row above (see above)."""
-    for row in rows:
-        row = carry_rules(spans, row)
-        spans = ruled_spans(row)
-        yield row
 
 
 class Emitter:

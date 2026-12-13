@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import math
 import warnings
-from dataclasses import dataclass, field
-from typing import Any, Iterator, Mapping, Optional, Sequence
+from dataclasses import dataclass, field, replace
+from typing import Any, Iterable, Iterator, Mapping, Optional, Sequence
 
 from .. import _vec as V
 from .. import defaults as D
@@ -136,14 +136,77 @@ class PageGrid:
     layout_key: int = 0
     table_index: int = 0
 
-    @property
-    def rows(self) -> Iterator[GridRow]:
+    def raw_rows(self) -> Iterator[GridRow]:
+        """The rows top to bottom, each rule only on the cells it was assigned to."""
         if self.label_row is not None:
             yield self.label_row
         yield from self.header_rows
         yield from self.body_rows
         if self.caption_row is not None:
             yield self.caption_row
+
+    @property
+    def rows(self) -> Iterator[GridRow]:
+        """The rows top to bottom, with every rule between two rows on both sides (03 §3.5.1)."""
+        return chain_rows(self.raw_rows())
+
+
+# ---------------------------------------------------------------------------
+# rules between two rows (03 §3.5.1 step 5, 06 §6.6; Q22)
+#
+# A rule on a boundary between two rows of one table is given to the cells above it as
+# ``rule_below`` and, identically, to the cells directly below it over the same columns as
+# ``rule_above``, so the writer puts it on both sides of the boundary (06 §6.6).  Word, given only
+# the w:bottom border of a row other than the first, drew the line 0.75-2 pt higher than the
+# reference; given both sides, at the reference (word-check/, runs 2 and 3).  A cell below gets the
+# copy only when every cell above it carries the same rule; otherwise the rule stays on the upper
+# side only over those columns.  A cell with a top rule of its own (``above_caption``, which wins
+# over ``end_of_body`` at that boundary, see ``_body_rows``) keeps it.  Rules on an outer edge of a
+# table (the top of its first row, the bottom of its last) have no row on the other side and stay
+# on their one edge.
+
+
+def ruled_spans(row: GridRow) -> Optional[list]:
+    """(first grid column, end column, rule below) of each cell of ``row``; None if no rule below."""
+    cells = row.cells
+    for c in cells:
+        if c.rule_below is not None:
+            break
+    else:
+        return None
+    out = []
+    col = 0
+    for c in cells:
+        out.append((col, col + c.span, c.rule_below))
+        col += c.span
+    return out
+
+
+def carry_rules(spans: Optional[list], row: GridRow) -> GridRow:
+    """``row`` with each rule of the row above (``spans``) copied onto the top of the cells under it."""
+    if spans is None:
+        return row
+    cells = []
+    col = 0
+    changed = False
+    for c in row.cells:
+        a, z = col, col + c.span
+        col = z
+        if c.rule_above is None:
+            over = [r for s, e, r in spans if s < z and e > a]
+            if over and over[0] is not None and all(r == over[0] for r in over):
+                c = replace(c, rule_above=over[0])
+                changed = True
+        cells.append(c)
+    return replace(row, cells=cells) if changed else row
+
+
+def chain_rows(rows: Iterable[GridRow], spans: Optional[list] = None) -> Iterator[GridRow]:
+    """The rows of one table in order, each carrying the rules of the row above (see above)."""
+    for row in rows:
+        row = carry_rules(spans, row)
+        spans = ruled_spans(row)
+        yield row
 
 
 # ---------------------------------------------------------------------------
@@ -499,6 +562,13 @@ class TableRenderer:
         size = self.spec.group_pad.size if self.spec.group_pad is not None else 0.0
         auto = self.auto_starts
         end_rule = self.rules.get("end_of_body")
+        # 06 §6.6, one rule per boundary: on a page with a caption, `above_caption` (when set) is the
+        # rule between the last body row and the caption, written on both sides; `end_of_body` is
+        # then not written there.  Without a caption, `end_of_body` is on the table's outer edge.
+        if page.caption is not None:
+            cap_rule = self.rules.get("above_caption")
+            if cap_rule is not None:
+                end_rule = cap_rule
         styles = self.row_style_idx
         n_data = self.data.n_rows
         pitch, prule = self.body_pitch, self.pitch_rule
@@ -529,7 +599,9 @@ class TableRenderer:
                 if pos == 0:
                     top = rtb if rtb is not None else (s or 0.0)
                 elif pad is not None and pad[i]:
-                    top = (s if s is not None else D.GROUP_PAD_BASE) + size
+                    # Exactly `size` above the row's normal top spacing, as Word itself does
+                    # (05 §5.5.4, Q23); the reference's extra ~5 pt is not reproduced.
+                    top = (s or 0.0) + size
                 else:
                     top = s or 0.0
                 bottom = look.space_below or 0.0

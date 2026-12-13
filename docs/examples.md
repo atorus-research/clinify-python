@@ -76,8 +76,9 @@ What each step does:
   characteristic is never split from its statistics; `grp` itself is hidden. All 17 rows fit on one
   page here.
 - `clin_group_pad("row_label1", when="notempty")` adds space above each row that starts a new
-  characteristic (where `row_label1` holds text). The first row under the header takes
-  `rule_to_body` instead.
+  characteristic (where `row_label1` holds text): exactly `size` (9 pt by default), as Word adds
+  it, so these rows sit about 5 pt higher than in R clinify's output. The first row under the header
+  takes `rule_to_body` instead.
 - The header has two levels. "Xanomeline" is given for both active arms, so the two cells merge into
   one spanning cell, and `clin_spanner_rule()` rules it across the two columns. "Placebo" has one
   level and sits in the bottom row; `"\n"` breaks a label onto a second line.

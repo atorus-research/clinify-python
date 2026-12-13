@@ -495,3 +495,119 @@ before and after; LibreOffice renders A, B and C alike).
 
 `python -m pytest`: 186 passed, 6 skipped (schema validation; polars-only tests, polars not
 installed). Performance tests pass (traced: 0.89 s / 0.76 s for 10,000 rows / 10,000 pages).
+
+## Session 7 (2026-12-13): spec-v2 (Q21-Q23), padding exactly `size`, comparison allowance, V7
+
+Scheduled run "clinify clean-room: implementation session 7 (spec-v2: padding, V7)". Specification
+now tag `spec-v2` (revision 4).
+
+### Sources consulted
+
+- `CLEANROOM.md`, `STATUS.md`, `QUESTIONS.md` (Q-10 answered), `word-check/README.md` (runs 1-3,
+  "V4 and V6 by hand", "V6, Word on its own"). The run 3 report files were not needed.
+- `clinify-cleanroom-spec` at tag `spec-v2` (= `main`, `b6b641a`): `PROCESS.md`;
+  `git diff spec-v1 spec-v2 -- spec` (01 §4.10, 03 §3.5.1, 05 §5.5.2, §5.5.4, §5.5.5, §5.9, §5.10,
+  06 §6.2, §6.6, 09 §9.2, §9.4 step 2 and V6/V7, `README.md` A19, `design-rationale.md` §4 and §6,
+  `AUTHOR_LOG.md` revision 4); `QUESTIONS.md` Q21-Q23 and "Coordinator notes on round 4".
+  Nothing under `reviews/` (the `for-author-*.md` files were not needed) and nothing under `tools/`.
+  No web access.
+- ECMA-376 Part 1 (from knowledge of the standard, already cited in earlier sessions): §17.4.66
+  `tcBorders`; §17.6.17 body-level `w:sectPr`.
+- The reference geometry fixtures `tests/fixtures/geometry/demog.json` (for the padded rows' tops).
+
+### Packages used
+
+Python 3.13.18, numpy 2.5.3, pandas 3.0.5, pypdf 6.17.0, poppler `pdftotext` 24.02.0, LibreOffice
+(page counts and indicative renderings only). Python's `dataclasses`, `statistics`, `xml.etree`,
+`zipfile`.
+
+### Knowledge used that is not from a listed source
+
+General Python only. Word's behaviour is taken only from the coordinator's measurements.
+
+### 1. Check against the revised text (Q21, Q22)
+
+- **06 §6.2, 09 §9.2 (Q21).** Unchanged since session 5 and matching: one `w:sectPr`, last child of
+  `w:body`, after an empty `<w:p/>`; `test_docx.py::test_single_final_section` checks it.
+- **06 §6.6 (Q22).** The writer already wrote between-row rules on both sides (session 6). One
+  difference found: **one rule per boundary at the caption.** `above_caption` was written only as
+  the caption cell's top border, with the last body row keeping `end_of_body` (or nothing) as its
+  bottom border. Now, on a page with a caption, when `above_caption` is set it is the rule of that
+  boundary on both sides (bottom of each last-body-row cell, identical top of the caption cell), and
+  `end_of_body` is not written there; `end_of_body` alone is still carried onto the caption
+  (`render/grid.py`, `_body_rows`). Without a caption `end_of_body` stays on the table's outer edge.
+- **03 §3.5.1 step 5.** The copy of a between-row rule onto the cells below (`rule_above`) belonged
+  to the writer only. `ruled_spans`, `carry_rules` and `chain_rows` moved from `docx/writer.py` to
+  `render/grid.py`, and `PageGrid.rows` now yields the rows with the copies applied, as the model
+  describes (`PageGrid.raw_rows()` keeps the rows as assigned). The writer uses the same functions
+  (it still chains its cached header rows itself); the move does not change its output. The HTML preview draws each rule from one side, which with `border-collapse` shows the
+  same single line; it is unchanged.
+- **05 §5.5.5** (label rule on both sides) and the "same columns" detail of 06 §6.6 already matched
+  (`test_listing_rules`, `test_carry_rules_partial_cover`).
+- Tests: `test_docx.py::test_one_rule_per_caption_boundary`, `test_outer_edge_rules_one_side`;
+  `test_appearance.py::test_grid_rows_carry_rules_below_to_cells_beneath` (new).
+
+### 2. Q-10 / Q23: `GROUP_PAD_BASE` removed
+
+`defaults.GROUP_PAD_BASE` deleted (05 §5.9 no longer lists it). A padded row's top cell margin is
+`space_above` (0 in the house style) + `size`: `demog` padded rows now have 180 twips (9 pt).
+Tests updated: `test_docx.py::test_demog_rows` (180 instead of 280),
+`test_appearance.py::test_spacing_functions_override_looks` (9 instead of 14). `docs/examples.md`
+says the padding is exactly `size` and about 5 pt less than in R's output.
+
+### 3. Comparison allowance (09 §9.4 step 2, 05 §5.10)
+
+`examples/geometry.py`: `PADDED_ROWS` gives the reference tops of the padded rows per case and
+page (`demog` page 1: 183.58, 239.10, 294.62, the first lines of groups 2-4; less 5k pt they are 05
+§5.10's 178.58, 229.10, 279.62). `padded_above(pads, body_bottom, top)` is k: the padded rows whose
+top is at most 1 pt below the item's top (its own row counts), and 0 for an item below the bottom of
+the body area (595.3 − 70.85 pt in the cases, so the page footer is never shifted; the page header
+and column header lie above every padded row). `compare(..., allowance=pad_allowance(case))` then
+expects each word's and rule's top at reference − 5k pt with a vertical tolerance of tolerance +
+0.2k; left edges and rule ends keep the plain tolerance. The command applies it by default and has
+`--no-pad-allowance` (to compare a PDF of the reference itself); `alt` and `listing` have no padded
+rows and are compared as before. Docstring and `examples/README.md` updated.
+
+No other test compares against the reference geometry (the self-comparison test compares the
+fixtures with themselves, without an allowance). Tests (`test_geometry.py`, new):
+`test_padded_rows_are_reference_rows`, `test_padded_above_counts`,
+`test_pad_allowance_accepts_library_positions` (the reference with every body item moved by 5k pt
+passes with the allowance and fails without; the reference itself fails with it),
+`test_pad_allowance_tolerance_grows_per_row` (k = 0..3: 0.45 + 0.2k passes, 0.55 + 0.2k fails;
+left edges ±0.5), `test_pad_allowance_leaves_header_and_footer_unchanged`,
+`test_pad_allowance_for_rules_in_the_body`; `test_command_line` now passes the reference with
+`--no-pad-allowance` and checks that it fails without.
+
+Indication (LibreOffice rendering of `py_demog.docx`, not Word): with the allowance every word and
+rule is within tolerance; the only report line is LibreOffice's substitute font.
+
+### 4. `examples/word_checks.py`: V6 closed, V7 added
+
+- **V6.** `v6_demog_base0` / `v6_demog_base5` replaced by `v6_demog` (the writer's output, now the
+  same markup as `base0`). `measure v6_demog` now checks that each of the three padded rows takes
+  9 ± 0.5 pt more than the unpadded pitch (run 3 measured 8.75-9.00 for `base0`).
+- **V7** (`v7_bottom_edge.docx`, US Letter landscape). Two pages, three title lines with
+  `under_titles = Rule(1)`, and on each page a five-row table with `end_of_body = Rule(1)` and no
+  caption: table 1 auto row heights, table 2 exact 14 pt body rows. `measure v7_bottom_edge` checks
+  each rule's top against the bottom of the last row within 0.5 pt and prints the offset: titles and
+  table 1 = last line top + measured row pitch; table 2 = bottom of the under-header rule (where the
+  first body row starts, 05 §5.5.2) + 5 × 14 pt, because text in an exact row need not sit at its
+  top (the line-based value is printed as a note); it also checks that table 2's rows are 14 pt.
+- Indication (LibreOffice, not Word): titles and table 1 within 0.01 pt; table 2's rule 1.00 pt
+  higher than the row bottom (LibreOffice draws the bottom border inside the exact-height row; the
+  text is 0.8 pt below each row top). Whether Word does the same is what V7 decides; if it does, the
+  offset goes to `QUESTIONS.md` per 09 §9.4 V7 and the markup stays until then.
+- Tests (`test_word_checks.py`): `test_v6_padding_exactly_size`, `test_measure_v6`,
+  `test_v7_markup`, `test_measure_v7` (new); `test_v6_constant_restored` removed.
+
+### 5. Cases and outcome
+
+`python examples/run_cases.py`: 1, 11, 40 pages planned and printed by LibreOffice.
+`python examples/word_checks.py write`: v2-v5, v6_demog, v7_bottom_edge and the three r1 documents.
+`python -m pytest`: **198 passed, 6 skipped** (schema validation; polars-only tests, polars not
+installed). Performance (traced): 1.19 s / 1.00 s for 10,000 rows / 10,000 pages (budget 10 s with
+tracing).
+
+### Questions
+
+None new. The spec text was clear on every point used here.

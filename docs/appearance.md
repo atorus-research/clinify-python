@@ -97,7 +97,7 @@ points from 0.25 to 12 (rounded to 1/8 pt), colour as six hex digits, style `"so
 | `under_spanners` | under the upper header cells (see `clin_spanner_rule`) | 1 pt black |
 | `under_group_label` | under the group label row | 1 pt black |
 | `end_of_body` | under the last body row of each page | none |
-| `above_caption` | above the caption row | none |
+| `above_caption` | above the caption row (on a page with a caption, it takes the place of `end_of_body` when both are set: one rule is drawn between the last body row and the caption) | none |
 | `above_footnotes` | above the footnotes | 1 pt black |
 | `above_footnote_page` | above the footnote page's text | 1 pt black |
 | `under_titles` | under the titles | none |
