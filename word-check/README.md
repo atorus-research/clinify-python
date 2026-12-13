@@ -90,3 +90,19 @@ cases" below.
 | A, bottom of upper row (current) | 96.30 | 120.55 | 144.55 | 3.75 below the rule |
 | B, top of lower row | 96.30 | 121.55 | 146.55 | 4.75 below the rule |
 | C, both | 96.30 | 121.55 | 146.55 | 4.75 below the rule |
+
+# Microsoft Word check, run 3 (2026-12-13, after session 6)
+
+Same Word version and method. Documents: `examples/run_cases.py` and `examples/word_checks.py write`
+at commit `54c46e5`. Comparison with `geometry.py` at `54c46e5`, which now checks the positions of
+shared words even when a page's words differ. Reports: `2026-12-13-run3/<name>.txt`.
+
+- `geometry.py compare`: **PASS** for demog (1 page), alt (11 pages) and listing (40 pages). With
+  `--tolerance 0.3` all three still pass. With `--tolerance 0.1` they do not (98, 236 and 2,523
+  report lines).
+- Check of the tool: run on the run 1 Word PDF of demog, it now reports 151 word-position
+  differences.
+- `measure`: PASS for V2, V3, V4, V5, V6 (both documents) and the three R1 variants.
+- No repair prompt in Word for any of the twelve documents.
+- Still not done: the V4 by-hand look at the header and footer editing view; the V6 by-hand
+  investigation; Word on Windows.

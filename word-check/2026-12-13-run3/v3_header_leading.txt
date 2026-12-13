@@ -1,0 +1,8 @@
+v3_header_leading (V3): PASS (3 pages)
+  . single-spaced distance (leading 1.0): 10.13 pt (05 §5.4 expects 10.25)
+  . leading 0.8: baseline distance 8.02 pt, expected 8.11 (0.8 x 10.13)
+  . leading 0.8: baseline distance 8.25 pt, expected 8.11 (0.8 x 10.13)
+  . leading 1.0: baseline distance 10.27 pt, expected 10.13 (1.0 x 10.13)
+  . leading 1.0: baseline distance 10.00 pt, expected 10.13 (1.0 x 10.13)
+  . leading 1.2: baseline distance 12.27 pt, expected 12.16 (1.2 x 10.13)
+  . leading 1.2: baseline distance 12.25 pt, expected 12.16 (1.2 x 10.13)
