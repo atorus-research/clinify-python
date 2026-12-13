@@ -1,0 +1,8 @@
+v7_bottom_edge (V7): FAIL (2 pages)
+  page 2 end_of_body (table 2, from the layout): rule top 171.33, expected 172.30 (under-header rule bottom 102.30 + 5 x 14); differs by -0.97
+  . page 1 under_titles: rule top 66.53 (1.00 thick, #000000), expected 66.41 (last row line top 56.28 + row pitch 10.12)
+  . page 1 end_of_body (table 1, auto rows): rule top 154.33 (1.00 thick, #000000), expected 154.30 (last row line top 143.80 + row pitch 10.50)
+  . page 2 under_titles: rule top 66.53 (1.00 thick, #000000), expected 66.41 (last row line top 56.28 + row pitch 10.12)
+  . page 2 end_of_body (table 2, exact 14 pt, from the text rows): rule top 171.33 (1.00 thick, #000000), expected 173.08 (last row line top 159.08 + row pitch 14.00); differs by -1.75
+  . page 2 table 2: body row pitch 14.00, expected 14.00 (exact)
+  . a rule higher than expected by 0.75-2 pt is what a one-sided rule between rows showed (Q22); record the offset and raise it in QUESTIONS.md

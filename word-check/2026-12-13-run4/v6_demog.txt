@@ -1,0 +1,7 @@
+v6_demog (V6): PASS (1 pages)
+  . header rule 131.55-132.55; first body line top 138.55 (6.00 below the rule's bottom)
+  . unpadded line pitch (median): 10.50 pt
+  . padded row at 178.58 (Age (Years) n ...): 8.75 pt above the unpadded pitch, expected 9.00 (size)
+  . padded row at 229.35 (Race n (%) ...): 9.00 pt above the unpadded pitch, expected 9.00 (size)
+  . padded row at 279.87 (Height at Baseline ...): 8.75 pt above the unpadded pitch, expected 9.00 (size)
+  . the reference shows about 14 pt (size + 5); the library follows Word (Q23, 05 §5.5.4)

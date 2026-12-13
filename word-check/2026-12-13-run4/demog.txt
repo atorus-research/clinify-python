@@ -1,0 +1,2 @@
+demog: PASS (1 pages; pdftotext version 26.03.0; pypdf 7.3.1)
+  (padded-row allowance of 09 §9.4 step 2: 5 pt per padded row at or above an item, tolerance +0.2 pt per row)

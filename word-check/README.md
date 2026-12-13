@@ -160,3 +160,29 @@ with `pdftotext -bbox` (`2026-12-13-v6-native/measure.py`; output in `results.tx
 The unpadded line pitch was 10.25 pt. The results were the same in every compatibility mode.
 Word adds exactly the requested amount, whether padding is set on the cell or on the paragraph, and
 adds nothing of its own. In Word's own behaviour, a row padded by `size` sits `size` lower.
+
+# Microsoft Word check, run 4 (2026-12-13, after session 7)
+
+Same Word version and method. Documents: `examples/run_cases.py` and `examples/word_checks.py write`
+at commit `1b8d015`. Comparison and measurement with the tools at `1b8d015`. Reports:
+`2026-12-13-run4/<name>.txt`.
+
+- `geometry.py compare` (padded-row allowance of 09 §9.4 step 2 applied by default): **PASS** for
+  demog (1 page), alt (11 pages) and listing (40 pages). With `--tolerance 0.3` all three still
+  pass. With `--tolerance 0.1` they do not (demog 15, alt 236, listing 2,523 report lines).
+- With `--no-pad-allowance`: alt and listing pass; demog fails (120 report lines), as expected now
+  that padded rows sit higher than in the reference.
+- `measure`: PASS for V2, V3, V4, V5, V6 and the three R1 variants.
+  - V6 (`v6_demog`): the three padded rows take 8.75, 9.00 and 8.75 pt more than the unpadded line
+    pitch (expected 9.00 ± 0.5).
+- `measure`: **FAIL** for V7 (`v7_bottom_edge`).
+  - Table 1 (auto row heights): the rule on the table's bottom edge has its top at 154.33; the last
+    row's line top plus the row pitch gives 154.30.
+  - Table 2 (exact 14 pt rows, row pitch measured 14.00): the rule has its top at 171.33. The
+    layout (under-header rule bottom 102.30 + 5 × 14) gives 172.30, a difference of −0.97 pt. The
+    last row's line top plus the pitch gives 173.08, a difference of −1.75 pt.
+  - The rules under the titles on both pages: top at 66.53, expected 66.41.
+  - All rules are 1.00 pt thick, #000000.
+  - The rule on table 2's bottom edge is therefore about 1 pt (its own thickness) higher than the
+    row boundary. LibreOffice showed the same 1.00 pt in session 7.
+- No repair prompt in Word for any of the twelve documents.
