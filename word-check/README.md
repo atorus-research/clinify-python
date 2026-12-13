@@ -35,8 +35,10 @@ This matches the values the spec expects.
    table body. LibreOffice does not show this page. Because of it, every "Page x of N" shows N one
    higher than the reference. That is the cause of every "words missing / not in the reference"
    line in the reports.
-2. **Horizontal rules drawn higher than in the reference.** Every word on every page is within
-   the 0.5 pt tolerance. The only other differences are rules:
+2. **Horizontal rules drawn higher than in the reference.** (**Correction, run 2 below:** the
+   statement first written here, that every word is within 0.5 pt, was wrong. `geometry.py compare`
+   checks word positions only on a page whose words match the reference exactly, and the wrong
+   page total in "Page x of N" stopped that check on every page.) The rule differences:
    - demog and alt: the `#666666` rule at the reference top 131.55 (demog) or 131.80 (alt) is drawn
      0.75–1.00 pt higher in Word, on every page.
    - listing: the `#000000` rule at the reference top 120.30 is drawn 1.00 pt higher, and the
@@ -44,3 +46,47 @@ This matches the values the spec expects.
 
 V2–V6 have not been run yet. They need test documents (09 §9.4) that the coordinator can open in
 Word.
+
+# Microsoft Word check, run 2 (2026-12-12, after session 5)
+
+Same Word version and method. Documents: `examples/run_cases.py` and `examples/word_checks.py write`
+at commit `b5dbe96`. Reports: `2026-12-12-run2/<name>.txt`.
+
+## Correction to run 1
+
+The word positions in Word's output of the three cases are identical in run 1 and run 2 (checked
+word by word with `pdftotext -bbox`). Run 1 reported no word-position differences only because of
+the extra page (see the correction above). The real word differences are listed under "The three
+cases" below.
+
+## The three cases
+
+- Page counts now match the reference (1, 11, 40). No page has extra or missing words.
+- The rule differences are unchanged from run 1.
+- Word positions: every difference is vertical, with Word placing the text higher than the
+  reference (horizontal differences are at most 0.25 pt). Count of words by offset (dx, dy) in pt:
+
+| Case | Offsets (count) |
+|---|---|
+| demog | (0, −1.75) 84; (0, −2.00) 52; (0, −1.00) 8; (0, −2.25) 7 |
+| alt | (0, −1.00) 310; (−0.25, −1.00) 175; (0, −0.75) 10; (−0.25, −0.75) 10 |
+| listing | (0, −2.25) 2390; (0, −2.00) 2389; (0, −1.00) 160; about 250 more between −1.99 and −2.27 |
+
+  Words that are not listed in the reports (titles, for example) are within 0.5 pt.
+
+## V2–V6 and R1
+
+- `measure` reports PASS for `v2_auto_page` (14 pages), `v3_header_leading`, `v4_header_footer`,
+  `v5_rule_widths` (16 pages), `v6_demog_base0`, `v6_demog_base5` and the three `r1_rule_*`
+  variants. See the reports for the values.
+- V4 by hand: Word showed no repair prompt for any of the twelve documents. The header and footer
+  editing view was not inspected.
+- V6: only the `measure` output is recorded. The by-hand investigation in Word's table, cell and
+  paragraph settings (09 §9.4 V6) has not been done.
+- R1 (the rule-markup variants), from the reports:
+
+| Variant | Label rule top | Under-spanner rule top | Under-header rule top | Text below the under-spanner rule |
+|---|---|---|---|---|
+| A, bottom of upper row (current) | 96.30 | 120.55 | 144.55 | 3.75 below the rule |
+| B, top of lower row | 96.30 | 121.55 | 146.55 | 4.75 below the rule |
+| C, both | 96.30 | 121.55 | 146.55 | 4.75 below the rule |

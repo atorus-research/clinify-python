@@ -1,0 +1,8 @@
+v4_header_footer (V4): PASS (1 pages)
+  . V4-title-1 top 36.03, expected 36.03
+  . V4-title-2 top 46.28, expected 46.28
+  . V4-title-3 top 56.28, expected 56.53
+  . V4-foot-2 top 565.98, expected 565.93
+  . V4-foot-1 top 555.73, expected 555.68
+  . footnote rule top 554.73, expected 554.68
+  . not measurable here: whether Word showed a repair prompt on opening (record by hand)

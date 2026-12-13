@@ -1,0 +1,59 @@
+v5_rule_widths (V5): PASS (16 pages)
+  . page 1: solid 0.25 pt, above header: 3 piece(s); line(s) 0.25 thick at 72.03
+  . page 1: solid 0.25 pt, under header: 3 piece(s); line(s) 0.25 thick at 100.55
+  . page 1: solid 0.25 pt, end of body: 3 piece(s); line(s) 0.25 thick at 132.05
+  . page 2: solid 1 pt, above header: 3 piece(s); line(s) 1.00 thick at 72.03
+  . page 2: solid 1 pt, under header: 3 piece(s); line(s) 1.00 thick at 101.30
+  . page 2: solid 1 pt, end of body: 3 piece(s); line(s) 1.00 thick at 133.55
+  . page 3: solid 6 pt, above header: 3 piece(s); line(s) 6.00 thick at 72.03
+  . page 3: solid 6 pt, under header: 3 piece(s); line(s) 6.00 thick at 106.30
+  . page 3: solid 6 pt, end of body: 3 piece(s); line(s) 6.00 thick at 143.55
+  . page 4: solid 12 pt, above header: 3 piece(s); line(s) 12.00 thick at 72.03
+  . page 4: solid 12 pt, under header: 3 piece(s); line(s) 12.00 thick at 112.30
+  . page 4: solid 12 pt, end of body: 3 piece(s); line(s) 12.00 thick at 155.58
+  . page 5: double 0.25 pt, above header: 6 piece(s); line(s) 0.25 thick at 72.03, 0.25 thick at 72.53
+  . page 5: double 0.25 pt, under header: 6 piece(s); line(s) 0.25 thick at 101.05, 0.25 thick at 101.55
+  . page 5: double 0.25 pt, end of body: 6 piece(s); line(s) 0.25 thick at 133.05, 0.25 thick at 133.55
+  . page 6: double 1 pt, above header: 6 piece(s); line(s) 1.00 thick at 72.03, 1.00 thick at 74.03
+  . page 6: double 1 pt, under header: 6 piece(s); line(s) 1.00 thick at 103.30, 1.00 thick at 105.30
+  . page 6: double 1 pt, end of body: 6 piece(s); line(s) 1.00 thick at 137.55, 1.00 thick at 139.55
+  . page 7: double 6 pt, above header: 6 piece(s); line(s) 6.00 thick at 72.03, 6.00 thick at 84.03
+  . page 7: double 6 pt, under header: 6 piece(s); line(s) 6.00 thick at 118.30, 6.00 thick at 130.30
+  . page 7: double 6 pt, end of body: 6 piece(s); line(s) 6.00 thick at 167.58, 6.00 thick at 179.58
+  . page 8: double 12 pt, above header: 3 piece(s); line(s) 12.00 thick at 96.05
+  . page 8: double 12 pt, under header: 6 piece(s); line(s) 12.00 thick at 136.30, 12.00 thick at 160.33
+  . page 8: double 12 pt, end of body: 6 piece(s); line(s) 12.03 thick at 203.57, 12.00 thick at 227.60
+  . page 9: dotted 0.25 pt, above header: 3 piece(s); line(s) 0.25 thick at 71.91
+  . page 9: dotted 0.25 pt, under header: 3 piece(s); line(s) 0.25 thick at 100.42
+  . page 9: dotted 0.25 pt, end of body: 3 piece(s); line(s) 0.25 thick at 131.93
+  . page 10: dotted 1 pt, above header: 3 piece(s); line(s) 1.00 thick at 72.03
+  . page 10: dotted 1 pt, under header: 3 piece(s); line(s) 1.00 thick at 101.30
+  . page 10: dotted 1 pt, end of body: 3 piece(s); line(s) 1.00 thick at 133.55
+  . page 11: dotted 6 pt, above header: 3 piece(s); line(s) 6.00 thick at 72.03
+  . page 11: dotted 6 pt, under header: 3 piece(s); line(s) 6.00 thick at 106.30
+  . page 11: dotted 6 pt, end of body: 3 piece(s); line(s) 6.00 thick at 143.55
+  . page 12: dotted 12 pt, above header: 3 piece(s); line(s) 12.00 thick at 72.03
+  . page 12: dotted 12 pt, under header: 3 piece(s); line(s) 12.00 thick at 112.30
+  . page 12: dotted 12 pt, end of body: 3 piece(s); line(s) 12.00 thick at 155.58
+  . page 13: dashed 0.25 pt, above header: 3 piece(s); line(s) 0.25 thick at 71.91
+  . page 13: dashed 0.25 pt, under header: 3 piece(s); line(s) 0.25 thick at 100.42
+  . page 13: dashed 0.25 pt, end of body: 3 piece(s); line(s) 0.25 thick at 131.93
+  . page 14: dashed 1 pt, above header: 3 piece(s); line(s) 1.00 thick at 72.03
+  . page 14: dashed 1 pt, under header: 3 piece(s); line(s) 1.00 thick at 101.30
+  . page 14: dashed 1 pt, end of body: 3 piece(s); line(s) 1.00 thick at 133.55
+  . page 15: dashed 6 pt, above header: 3 piece(s); line(s) 6.00 thick at 72.03
+  . page 15: dashed 6 pt, under header: 3 piece(s); line(s) 6.00 thick at 106.30
+  . page 15: dashed 6 pt, end of body: 3 piece(s); line(s) 6.00 thick at 143.55
+  . page 16: dashed 12 pt, above header: 3 piece(s); line(s) 12.00 thick at 72.03
+  . page 16: dashed 12 pt, under header: 3 piece(s); line(s) 12.00 thick at 112.30
+  . page 16: dashed 12 pt, end of body: 3 piece(s); line(s) 12.00 thick at 155.58
+  . page 9: dash patterns set in the content stream: [0.25 0.25] 0
+  . page 10: dash patterns set in the content stream: [1 1] 0
+  . page 11: dash patterns set in the content stream: [6 6] 0
+  . page 12: dash patterns set in the content stream: [12 12] 0
+  . page 13: dash patterns set in the content stream: [0.75 0.25] 0
+  . page 14: dash patterns set in the content stream: [3 1] 0
+  . page 15: dash patterns set in the content stream: [18 6] 0
+  . page 16: dash patterns set in the content stream: [36 12] 0
+  . double rules are recorded, not judged: compare the lines' thickness and gap with (0.25, 1, 6, 12) pt by hand
+  . dotted and dashed rules: many pieces, or a dash pattern on the page, show that Word drew dots or dashes; one piece and no pattern means a solid line

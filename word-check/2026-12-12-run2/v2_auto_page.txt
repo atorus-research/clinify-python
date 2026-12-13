@@ -1,0 +1,19 @@
+v2_auto_page (V2): PASS (14 pages)
+  . page 1: rows G01-001 .. G03-007
+  . page 2: rows G04-001 .. G07-003
+  . page 3: rows G08-001 .. G09-007
+  . page 4: rows G10-001 .. G13-003
+  . page 5: rows G14-001 .. G15-007
+  . page 6: rows G16-001 .. G16-019
+  . page 7: rows G16-020 .. G16-038
+  . page 7: starts inside the long group G16 at row 20
+  . page 8: rows G16-039 .. G16-057
+  . page 8: starts inside the long group G16 at row 39
+  . page 9: rows G16-058 .. G16-076
+  . page 9: starts inside the long group G16 at row 58
+  . page 10: rows G16-077 .. G19-004
+  . page 10: starts inside the long group G16 at row 77
+  . page 11: rows G20-001 .. G22-007
+  . page 12: rows G23-001 .. G26-003
+  . page 13: rows G27-001 .. G28-007
+  . page 14: rows G29-001 .. G31-004

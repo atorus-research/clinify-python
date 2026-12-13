@@ -1,0 +1,4 @@
+r1_rule_b_top (R1): PASS (1 pages)
+  . label rule (row 1 of the table): top 96.30 (#000000), expected 96.28 from the text above; next text 9.00 below the rule's bottom
+  . under-spanner rule (row 2): top 121.55 (#000000), expected 121.55 from the text above; next text 4.75 below the rule's bottom
+  . under-header rule (row 3): top 146.55 (#666666), expected 146.55 from the text above; next text 10.53 below the rule's bottom
