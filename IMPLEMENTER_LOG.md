@@ -364,3 +364,134 @@ shows the known exact-row difference (566 lines, the same count as with the sess
 
 `python -m pytest`: 181 passed, 6 skipped (schema validation; polars-only tests, polars not
 installed in this container).
+
+## Session 6 (2026-12-13): Q-9 rule markup; comparison of shared words
+
+### Sources consulted
+
+- `CLEANROOM.md`, `STATUS.md`, `QUESTIONS.md` (Q-8 and Q-9 answered), `word-check/README.md`
+  (runs 1 and 2, including the run 1 correction) and the run 2 reports in
+  `word-check/2026-12-12-run2/` (`demog.txt`, `alt.txt`, `listing.txt`, `r1_rule_*.txt`).
+- `clinify-cleanroom-spec` (tag `spec-v1`): `PROCESS.md`; `spec/05-layout.md` §5.4, §5.5 (rows,
+  rules, label row), §5.6, §5.9, §5.10; `spec/06-docx-writer.md` §6.3-§6.6. `reviews/README.md` and
+  the `for-author-*.md` files were not needed and not opened; nothing else under `reviews/`, and
+  nothing under `tools/`. No web access.
+- ECMA-376 Part 1 (from knowledge of the standard): §17.4.66 `tcBorders` (its conflict rule);
+  `CT_TcBorders` element order (top before bottom).
+- The reference geometry fixtures `tests/fixtures/geometry/*.json` (generated in session 4 from the
+  input pack's reference PDFs).
+
+### Packages used
+
+Python 3.13.18, numpy 2.5.3, pandas 3.0.5, pypdf 6.17.0, poppler `pdftotext` 24.02.0, LibreOffice
+(case page counts and an indicative comparison only). Python's `dataclasses`, `xml.etree`,
+`zipfile`.
+
+### Knowledge used that is not from a listed source
+
+General Python only. Word's behaviour is taken only from the coordinator's measurements.
+
+### 1. Q-9: rule markup (changed to "both sides")
+
+**A model that explains every run 2 offset.** From the R1 reports and the case reports:
+
+- A `w:top` border takes its width above the cell's content: R1 variants B and C put the text below
+  the label rule 9.00 pt below the rule's bottom (the row's 9 pt top margin), against 8.00 in A;
+  `above_header` and the footnote rules (top borders) have always matched the reference.
+- A `w:bottom` border takes no space: Word draws it from the row's lower edge down into the row
+  beneath, over that row's top cell margin. The text beneath moves only when that margin is
+  narrower than the line (body rows, margin 0: the text starts below the line, as in the reference).
+  So under markup A each between-row rule over a row with a top margin of at least 1 pt loses 1 pt,
+  and everything below it moves up by 1 pt.
+
+Applied to the reference positions, this predicts the Word positions of run 2 (markup A): rules
+`demog` 96.05 (unchanged) and 130.55; `listing` 95.05, 119.30, 143.55; `alt` 102.80, 130.80
+(measured 131.05); words: `demog` header row 2 −1, body −2; `listing` header row 1 −1, row 2 −2,
+body −2; `alt` header −1, body −1. Checked word by word (scratch script, not committed: every word
+the run 2 reports list, matched to its reference word in the fixtures, and every fixture word the
+reports do not list): all 151 / 505 / 5186 listed words of `demog` / `alt` / `listing` are within
+0.27 pt of the model, and no unlisted word is one the model says should move by more than 0.5 pt.
+The remaining ±0.25 pt is Word's rounding of body row heights; it does not depend on the markup.
+
+**Choice: C, both sides.** R1 shows B and C at the same positions (label 96.30, under-spanner 121.55,
+under-header 146.55, text 4.75 below the under-spanner rule), both 1 or 2 pt lower than A, i.e.
+with the rules taking their space as in the reference (05 §5.5.2). The measurements do not
+distinguish B from C; C is chosen because:
+
+- the bottom border stays, so a rule is still drawn where the row beneath is not the one written
+  after it: on a page that Word starts under `clin_auto_page`, the repeated header rows are
+  followed by a body row that has no top border (there the line is drawn as in A; with body top
+  margin 0 the text is still placed below it, so only a non-zero `rule_to_body` would sit 1 pt
+  higher on such pages; V2 will show it);
+- a cell beneath that does not lie wholly under one rule (possible with header depth 3 or more)
+  still has the line drawn above it;
+- the two borders on the edge are identical, so §17.4.66's conflict rule cannot change what is
+  drawn, which was the reason 06 §6.6 asked for one side only;
+- it is how the reference documents appear to be marked up (05 §5.5.5).
+
+**Change.** `src/clinify/docx/writer.py`: `ruled_spans`, `carry_rules`, `chain_rows`. Every table
+(body tables and the title/footnote tables of the page header and footer) is written with each
+row carrying the rules of the row above: a cell gets the rule as its `w:top` border when every
+cell above it has that same rule as its `w:bottom` border; a cell with a top rule of its own
+(`above_caption`) keeps it. Affected rules: `under_group_label` (onto the first header row),
+`under_spanners` (onto the cells under the ruled columns of the next header row), `under_header`
+(onto the first body row of each planned page) and `end_of_body` (onto the caption row, unless it
+has `above_caption`). `above_header`, `above_footnotes`, `above_footnote_page`, `above_caption`
+were already top borders; `under_titles` and an `end_of_body` with no caption have no row beneath
+and stay bottom borders. The header XML cache now also keeps the rule spans of the last header row.
+Nothing else in the documents changes. Tests: `test_docx.py::test_listing_rules` (updated: header
+row 1 now has the black label rule on top; under-spanner rule on top of "Arm", "Term", "Start",
+"End" only; under-header rule on top of the first body row; no borders below),
+`test_between_row_rules_on_both_sides`, `test_carry_rules_partial_cover` (new).
+
+**Predicted positions with markup C** (model above, compared with the fixtures, tolerance 0.5 pt):
+
+| Case | Rules (reference tops) | Words, predicted offset from the reference |
+|---|---|---|
+| demog | above-header 70.78, spanner 96.05, header 131.55, footnote 548.98: all at the reference | 60 at 0.00, 84 at +0.25, 7 at −0.25 (of the 151 that were off); all others unchanged (within 0.5 already) |
+| alt | footnote page 70.78, label 102.80, header 131.80 (± 0.25: run 2 drew the A rule 0.25 below the model), footnote 548.98 | 485 at 0.00, 20 at +0.25 |
+| listing | label 95.05, under-spanner 120.30, header 145.55, footnote 548.98 | 2549 at 0.00, 2390 at −0.25, 52 at −0.27, 195 within ±0.02 |
+
+So every word and rule is predicted within 0.27 pt of the reference, and `geometry.py compare`
+should pass on all three cases in Word. The model rests on R1 (a `listing`-like table) for the
+behaviour of C; the case documents add the `demog` spanner over only some columns (the "Placebo"
+cell has no top rule; with bottom vertical alignment its text should still line up with the ruled
+cells, as R1's unruled "Severity" cell did) and `alt`'s exact-height first body row (the top
+border should take 1 pt of the 14 pt row, as the reference's "content area 13.0" in 05 §5.5.3
+shows). If either differs, B would differ the same way, so no further candidate documents are
+written; the next Word run of the case documents decides.
+
+**Spec text.** 06 §6.6 ("exactly one side of one row", and the table of sides) no longer describes
+the writer for rules with a row beneath; per the Q-9 answer the writer uses the markup Word showed
+to match. The coordinator may want the spec text corrected, as for Q-8.
+
+### 2. `examples/word_checks.py`
+
+R1 now starts from the writer's output: `r1_rule_c_both` is written unchanged, `r1_rule_a_bottom`
+(the old markup, kept as the control) and `r1_rule_b_top` are rewritten from it by
+`rule_sides(document_xml, side)` (replaces `move_rules`). README texts updated. Tests:
+`test_word_checks.py::test_r1_variants` (same expectations), `test_rule_sides_round_trip` (new).
+
+### 3. `examples/geometry.py compare`: shared words compared when a page's words differ
+
+Before, word positions were compared only on a page whose words matched the reference exactly
+(run 1 correction). Now the differing words are still reported as "words missing" / "words not in
+the reference", and every word the two pages share is compared: a text that occurs equally often on
+both pages is paired as before (by line, then left edge); one that occurs a different number of
+times is paired nearest first (`_nearest_pairs`), the leftovers being the counted ones. Line numbers
+are compared only when the pages have the same words (an extra line renumbers those below it).
+Docstring and `examples/README.md` updated. Tests: `test_geometry.py::
+test_positions_compared_when_words_differ` (a wrong page total plus a moved word: both reported,
+no line errors), `test_nearest_pairs_for_repeated_text` (new).
+
+### 4. Cases and checks
+
+`python examples/run_cases.py`: 1, 11, 40 pages planned and printed by LibreOffice.
+`python examples/word_checks.py write`: all twelve documents written (outputs are git-ignored; the
+coordinator regenerates them). LibreOffice comparison of `alt` unchanged in size (577 report lines
+before and after; LibreOffice renders A, B and C alike).
+
+### Outcome
+
+`python -m pytest`: 186 passed, 6 skipped (schema validation; polars-only tests, polars not
+installed). Performance tests pass (traced: 0.89 s / 0.76 s for 10,000 rows / 10,000 pages).

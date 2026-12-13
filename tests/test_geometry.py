@@ -85,6 +85,41 @@ def test_word_multiset_and_lines():
     assert any("on line 2, reference line 1" in e for e in errs)
 
 
+def test_positions_compared_when_words_differ():
+    """A page whose words differ (e.g. a wrong "Page x of N") still has its shared words' positions
+    compared; the differing words are reported on their own (word-check/README.md, run 1 correction)."""
+    ref, got = _first_page()
+    words = got["pages"][0]["words"]
+    page_no = next(i for i, w in enumerate(words) if w[0] == "of") + 1  # "Page 1 of 1": the total
+    words[page_no][0] = "2"
+    moved = next(w for w in words if w[0] == "Sex")
+    moved[2] -= 2.0
+    errs = G.compare(ref, got)
+    assert any(e.startswith("page 1: words missing: ") for e in errs)
+    assert any(e.startswith("page 1: words not in the reference: '2'") for e in errs)
+    off = [e for e in errs if "off by" in e]
+    assert len(off) == 1 and "'Sex'" in off[0] and "(+0.00, -2.00)" in off[0]
+    assert not any("on line" in e for e in errs)
+
+
+def test_nearest_pairs_for_repeated_text():
+    """A text that occurs once more on one page: the extra occurrence is the unpaired one."""
+    ref, got = _first_page()
+    words = got["pages"][0]["words"]
+    n = next(w for w in words if w[0] == "n")
+    words.append(["n", n[1] + 300, n[2] + 50, n[3] + 300, n[4] + 50])
+    errs = G.compare(ref, got)
+    assert errs == ["page 1: words not in the reference: 'n'"]
+    del words[-1]
+    first = next(i for i, w in enumerate(words) if w[0] == "n")
+    words[first][1] += 1.0  # one shared "n" moved, another removed
+    removed = [i for i, w in enumerate(words) if w[0] == "n"][-1]
+    del words[removed]
+    errs = G.compare(ref, got)
+    assert errs[0] == "page 1: words missing: 'n'"
+    assert len(errs) == 2 and "'n'" in errs[1] and "off by (+1.00, +0.00)" in errs[1]
+
+
 def test_rules():
     ref, got = _first_page()
     rules = got["pages"][0]["rules"]

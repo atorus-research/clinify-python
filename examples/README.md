@@ -27,7 +27,9 @@ Needs Python 3.10+, `pypdf` (BSD-3-Clause) and poppler's `pdftotext` on the PATH
    Add `--json` for a machine-readable report. The exit status is 0 when the PDF matches.
 
 The checks and tolerances are those of 09 §9.4: same page count; per page, the same words, each on
-the same line and with its left edge and top within ±0.5 pt of the reference; each non-white rule
+the same line and with its left edge and top within ±0.5 pt of the reference (positions are compared
+for every word the two pages share, also on a page where some words differ; the differing words are
+listed separately); each non-white rule
 (filled rectangle at most 2.5 pt high, segments of one rule joined) with the same colour and its top
 and both ends within ±0.5 pt; Courier New for all visible text, at the reference's sizes. If a check
 fails, adjust only the calibration constants in `src/clinify/defaults.py` (05 §5.9), record the change

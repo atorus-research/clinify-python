@@ -64,6 +64,7 @@ def _between_row_borders(root):
 
 
 def test_r1_variants(written):
+    """A and B are rewritten from the writer's output; C (both sides, Q-9) is the writer's output."""
     out, _ = written
     a = _between_row_borders(_doc(out / "r1_rule_a_bottom.docx"))
     b = _between_row_borders(_doc(out / "r1_rule_b_top.docx"))
@@ -83,3 +84,16 @@ def test_v2_groups():
     assert len(groups) == 31
     assert dict(groups)[word_checks.V2_LONG] == 80
     assert all(3 <= n <= 8 for g, n in groups if g != word_checks.V2_LONG)
+
+
+def test_rule_sides_round_trip(written):
+    out, _ = written
+    with zipfile.ZipFile(out / "r1_rule_c_both.docx") as z:
+        c = z.read("word/document.xml")
+    a = word_checks.rule_sides(c, "bottom")
+    assert _between_row_borders(ET.fromstring(word_checks.rule_sides(a, "both"))) == \
+        _between_row_borders(ET.fromstring(c))
+    assert _between_row_borders(ET.fromstring(word_checks.rule_sides(a, "top"))) == \
+        _between_row_borders(ET.fromstring(word_checks.rule_sides(c, "top")))
+    with pytest.raises(ValueError):
+        word_checks.rule_sides(c, "left")

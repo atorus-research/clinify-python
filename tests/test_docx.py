@@ -198,10 +198,17 @@ def test_listing_rules(case_docs):
     assert a(label.find(f".//{W}tcBorders/{W}bottom"), "color") == "000000"
     assert _is_header(label) and a(label.find(f".//{W}gridSpan"), "val") == "7"
     head1 = trs[1]
-    assert all(tc.find(f".//{W}tcBorders/{W}top") is None for tc in cells(head1))  # label present
+    # label present: no grey header-top rule; the black label rule is repeated on top (Q-9)
+    assert all(a(tc.find(f".//{W}tcBorders/{W}top"), "color") == "000000" for tc in cells(head1))
     ruled = [text_of(tc) for tc in cells(head1) if tc.find(f".//{W}tcBorders/{W}bottom") is not None]
     assert ruled == ["Treatment", "Adverse Event", "Dates"]
     assert all(a(tc.find(f".//{W}tcBorders/{W}bottom"), "color") == "666666" for tc in cells(trs[2]))
+    # Q-9: the under-spanner rule also on top of the cells under the spanned columns only, the
+    # under-header rule on top of every cell of the first body row
+    under = [text_of(tc) for tc in cells(trs[2]) if tc.find(f".//{W}tcBorders/{W}top") is not None]
+    assert under == ["Arm", "Term", "Start", "End"]
+    assert all(a(tc.find(f".//{W}tcBorders/{W}top"), "color") == "666666" for tc in cells(trs[3]))
+    assert all(tc.find(f".//{W}tcBorders") is None for tr in trs[4:] for tc in cells(tr))
     assert a(label.find(f".//{W}tcMar/{W}top"), "w") == "180" and a(label.find(f".//{W}tcMar/{W}bottom"), "w") == "100"
 
 
@@ -390,3 +397,57 @@ def test_clindoc_titles_use_default_pitches():
     html_doc = c.clindoc(tall, tall).clin_add_titles(["T"]).to_html()
     html_plain = c.clindoc(plain, plain).clin_add_titles(["T"]).to_html()
     assert html_doc.split("clinify table")[-1] == html_plain.split("clinify table")[-1]
+
+
+def _sides(tr):
+    out = []
+    for tc in cells(tr):
+        b = tc.find(f".//{W}tcBorders")
+        out.append(tuple(sorted(x.tag[len(W):] for x in b)) if b is not None else ())
+    return out
+
+
+def test_between_row_rules_on_both_sides(small):
+    """Q-9: a rule with a row beneath it in the same table is written, identically, as the bottom
+    border of the upper cells and the top border of the cells beneath (R1 variant C)."""
+    red = c.Rule(2, "#FF0000")
+    ct = c.clintable(small).clin_rules(end_of_body=red)
+    tbl = body_tables(xml(write(ct)))[0]
+    trs = rows(tbl)
+    head, first, last = trs[0], trs[1], trs[-1]
+    assert _sides(head) == [("bottom", "top")] * len(cells(head))  # above_header + under_header
+    assert _sides(first) == [("top",)] * len(cells(first))
+    for x, y in zip(cells(head), cells(first)):
+        assert ET.tostring(x.find(f".//{W}tcBorders/{W}bottom")).replace(b"bottom", b"top") == \
+            ET.tostring(y.find(f".//{W}tcBorders/{W}top"))
+    assert all(s == () for tr in trs[2:-1] for s in _sides(tr))
+    assert _sides(last) == [("bottom",)] * len(cells(last))  # nothing beneath: one side only
+    # with a caption, end_of_body is carried onto it unless the caption has above_caption
+    grouped = frame({"g": ["G"] * 3, "cap": ["Cap"] * 3, "a": ["1", "2", "3"], "b": ["x", "y", "z"]})
+    ct = c.clintable(grouped).clin_group_by("g", caption_by="cap").clin_rules(end_of_body=red)
+    trs = rows(body_tables(xml(write(ct)))[0])
+    assert text_of(trs[-1]) == "Cap"
+    assert a(trs[-1].find(f".//{W}tcBorders/{W}top"), "color") == "FF0000"
+    assert _sides(trs[1]) == [("bottom", "top")] * len(cells(trs[1]))  # label rule carried, no header-top rule
+    assert a(trs[1].find(f".//{W}tcBorders/{W}top"), "color") == "000000"
+    ct = ct.clin_rules(above_caption=c.Rule(1, "#0000FF"))
+    trs = rows(body_tables(xml(write(ct)))[0])
+    assert a(trs[-1].find(f".//{W}tcBorders/{W}top"), "color") == "0000FF"
+
+
+def test_carry_rules_partial_cover():
+    """A cell beneath is ruled only when every cell above it carries the same rule."""
+    from clinify.docx.writer import carry_rules, ruled_spans
+    from clinify.render.grid import Cell, GridRow
+
+    look = c.Look()
+    r1, r2 = c.Rule(1), c.Rule(1, "#666666")
+    upper = GridRow("header", [Cell("a", 2, look, r1), Cell("b", 1, look, None), Cell("c", 2, look, r2)])
+    lower = GridRow("header", [Cell(t, 1, look) for t in "vw"] + [Cell("xy", 2, look), Cell("z", 1, look)])
+    got = carry_rules(ruled_spans(upper), lower)
+    assert [x.rule_above for x in got.cells] == [r1, r1, None, r2]
+    # column 2 ("b") is unruled, so the cell over columns 2-3 straddles it and gets nothing; "z" (column 4)
+    # is under "c"
+    lower2 = GridRow("header", [Cell(t, 1, look) for t in "vwxyz"])
+    assert [x.rule_above for x in carry_rules(ruled_spans(upper), lower2).cells] == [r1, r1, None, r2, r2]
+    assert ruled_spans(lower) is None and carry_rules(None, lower) is lower

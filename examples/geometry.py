@@ -16,8 +16,11 @@ written by this library (``examples/run_cases.py``), and checks it against the f
 (``demog``, ``alt`` or ``listing``) with the tolerances of 09 §9.4:
 
 - the same page count;
-- per page, the same multiset of words, and each word in the same line of the page;
-- each word's left edge and top within ±0.5 pt of the reference word;
+- per page, the same multiset of words, and each word in the same line of the page; words that
+  differ (missing, or not in the reference) are listed separately;
+- each word's left edge and top within ±0.5 pt of the reference word, for every word the two pages
+  share, even when other words on the page differ (where a text occurs a different number of times,
+  its occurrences are paired nearest first; line numbers are then not compared);
 - each rule (filled rectangle at most 2.5 pt high, not white) present with the same colour, its top
   and its left and right ends within ±0.5 pt; rules found only in the Word PDF are reported too.
   Abutting segments of one rule (Word draws one per cell) are joined first, on both sides;
@@ -347,15 +350,24 @@ def _compare_page(rp: dict, gp: dict, tol: float) -> list[str]:
         errs.append("words missing: %s" % _fmt_counts(missing))
     if extra:
         errs.append("words not in the reference: %s" % _fmt_counts(extra))
-    if not missing and not extra:
-        for text, refs in rby.items():
-            for (rli, _, rw), (gli, _, gw) in zip(sorted(refs), sorted(gby[text])):
-                if rli != gli:
-                    errs.append("word %r on line %d, reference line %d" % (text, gli + 1, rli + 1))
-                dx, dy = gw[1] - rw[1], gw[2] - rw[2]
-                if abs(dx) > tol or abs(dy) > tol:
-                    errs.append("word %r at (%.2f, %.2f), reference (%.2f, %.2f): off by (%+.2f, %+.2f)"
-                                % (text, gw[1], gw[2], rw[1], rw[2], dx, dy))
+    same = not missing and not extra
+    for text, refs in rby.items():
+        gots = gby.get(text)
+        if not gots:
+            continue
+        if len(refs) == len(gots):
+            pairs = list(zip(sorted(refs), sorted(gots)))
+        else:
+            pairs = _nearest_pairs(refs, gots)
+        for (rli, _, rw), (gli, _, gw) in pairs:
+            # Line numbers are comparable only when the pages have the same words: an extra or
+            # missing line renumbers every line below it.
+            if same and rli != gli:
+                errs.append("word %r on line %d, reference line %d" % (text, gli + 1, rli + 1))
+            dx, dy = gw[1] - rw[1], gw[2] - rw[2]
+            if abs(dx) > tol or abs(dy) > tol:
+                errs.append("word %r at (%.2f, %.2f), reference (%.2f, %.2f): off by (%+.2f, %+.2f)"
+                            % (text, gw[1], gw[2], rw[1], rw[2], dx, dy))
     # rules: each reference rule matched once
     pool = [r for r in merge_rules(gp["rules"]) if not _is_white(r[4])]
     for r in (r for r in merge_rules(rp["rules"]) if not _is_white(r[4])):
@@ -382,6 +394,25 @@ def _compare_page(rp: dict, gp: dict, tol: float) -> list[str]:
     if rs != gs:
         errs.append("text sizes %s, reference %s" % (gs, rs))
     return errs
+
+
+def _nearest_pairs(refs: list, gots: list) -> list:
+    """Pair occurrences of one text that appears a different number of times on the two pages.
+
+    Closest pairs first (by the larger of the horizontal and vertical distance), each occurrence
+    used once; the occurrences left over are the ones counted as missing or extra.
+    """
+    cand = sorted(
+        (max(abs(g[2][1] - r[2][1]), abs(g[2][2] - r[2][2])), i, j)
+        for i, r in enumerate(refs) for j, g in enumerate(gots)
+    )
+    used_r, used_g, pairs = set(), set(), []
+    for _, i, j in cand:
+        if i not in used_r and j not in used_g:
+            used_r.add(i)
+            used_g.add(j)
+            pairs.append((refs[i], gots[j]))
+    return sorted(pairs, key=lambda p: p[0])
 
 
 def _fmt_counts(d: dict) -> str:

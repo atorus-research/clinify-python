@@ -21,8 +21,8 @@ Words come from ``pdftotext -bbox`` and rules from the page content streams (bot
 
 The ``r1_rule_*`` documents are not part of 09 §9.4: they are a diagnostic for the question about
 rule positions in Word (QUESTIONS.md Q-9).  Each writes the same table with its between-row rules
-on a different side of the row boundary; only ``r1_rule_a_bottom`` is markup the writer produces
-(06 §6.6).
+on a different side of the row boundary.  Since Q-9 the writer produces ``r1_rule_c_both`` (both
+sides); ``r1_rule_a_bottom`` is the earlier markup of 06 §6.6, kept as the control.
 """
 
 from __future__ import annotations
@@ -404,11 +404,16 @@ def _borders(tcpr, create: bool):
     return b
 
 
-def move_rules(document_xml: bytes, keep_bottom: bool) -> bytes:
-    """Copy each between-row bottom border to the top of the cells beneath it (same columns).
+def rule_sides(document_xml: bytes, side: str) -> bytes:
+    """Rewrite each between-row rule of every table onto ``side`` of the row boundary.
 
-    ``keep_bottom=False`` then removes the bottom border, so the rule is on the lower row only.
+    ``side`` is ``"bottom"`` (the upper row only: 06 §6.6 as written, the markup before Q-9),
+    ``"top"`` (the cells beneath only, over the same columns) or ``"both"`` (the writer's markup
+    since Q-9).  A rule is between rows when it is the bottom border of a row that has a row beneath
+    it in the same table.
     """
+    if side not in ("bottom", "top", "both"):
+        raise ValueError(side)
     ET.register_namespace("w", W[1:-1])
     ET.register_namespace("r", "http://schemas.openxmlformats.org/officeDocument/2006/relationships")
     root = ET.fromstring(document_xml)
@@ -420,33 +425,39 @@ def move_rules(document_xml: bytes, keep_bottom: bool) -> bytes:
                 b = tc.find(f"{W}tcPr/{W}tcBorders")
                 bottom = b.find(W + "bottom") if b is not None else None
                 if bottom is not None:
-                    ruled.append((c0, c0 + span, bottom))
+                    ruled.append((c0, c0 + span, tc, bottom))
             if not ruled:
                 continue
             for tc, c0, span in _cells(lower):
-                for a, z, bottom in ruled:
-                    if a <= c0 and c0 + span <= z:
-                        b = _borders(tc.find(W + "tcPr"), True)
-                        top = ET.Element(W + "top", dict(bottom.attrib))
-                        b.insert(0, top)
-            if not keep_bottom:
-                for tc, _, _ in _cells(upper):
+                over = [bottom for a, z, _, bottom in ruled if a <= c0 and c0 + span <= z]
+                if not over:
+                    continue
+                b = _borders(tc.find(W + "tcPr"), True)
+                top = b.find(W + "top")
+                if side == "bottom":
+                    if top is not None and top.attrib == over[0].attrib:
+                        b.remove(top)
+                elif top is None:
+                    b.insert(0, ET.Element(W + "top", dict(over[0].attrib)))
+                if len(b) == 0:
+                    tc.find(W + "tcPr").remove(b)
+            if side == "top":
+                for _, _, tc, bottom in ruled:
                     b = tc.find(f"{W}tcPr/{W}tcBorders")
-                    if b is not None and b.find(W + "bottom") is not None:
-                        b.remove(b.find(W + "bottom"))
-                        if len(b) == 0:
-                            tc.find(W + "tcPr").remove(b)
+                    b.remove(bottom)
+                    if len(b) == 0:
+                        tc.find(W + "tcPr").remove(b)
     return b'<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n' + ET.tostring(root)
 
 
-def rewrite_docx(path: pathlib.Path, keep_bottom: bool) -> None:
+def rewrite_docx(path: pathlib.Path, side: str) -> None:
     src = path.read_bytes()
     out = io.BytesIO()
     with zipfile.ZipFile(io.BytesIO(src)) as zin, zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as zout:
         for info in zin.infolist():
             data = zin.read(info.filename)
             if info.filename == "word/document.xml":
-                data = move_rules(data, keep_bottom)
+                data = rule_sides(data, side)
             zout.writestr(info, data)
     path.write_bytes(out.getvalue())
 
@@ -518,17 +529,19 @@ and record what adds space above the text. `v6_demog_base5.docx` is the same wit
 constant (5 pt), for comparison."""),
     "v6_demog_base5": ("V6", measure_v6, "Control for V6: `demog` with the current `GROUP_PAD_BASE` (5 pt)."),
     "r1_rule_a_bottom": ("R1", measure_r1, """\
-Not a 09 §9.4 item: a diagnostic for QUESTIONS.md Q-9 (rules drawn higher in Word). A group label
+Not a 09 §9.4 item: the diagnostic for QUESTIONS.md Q-9 (rules drawn higher in Word). A group label
 row, a two-row header with a spanner rule and four body rows, laid out like `listing`. Variant A is
-the writer's markup (06 §6.6): each rule between two rows is the bottom border of the upper row.
-`measure` reports each rule's top against the text above it (reference: rule directly below the
-cell's bottom margin) and the gap to the text below."""),
+the markup of 06 §6.6 as written (each rule between two rows is the bottom border of the upper
+row), which the writer produced before Q-9; kept as the control. `measure` reports each rule's top
+against the text above it (reference: rule directly below the cell's bottom margin) and the gap to
+the text below."""),
     "r1_rule_b_top": ("R1", measure_r1, """\
-Variant B of R1: the same document with each between-row rule moved to the top border of the
-cells beneath it (same columns). Not markup the writer produces."""),
+Variant B of R1: each between-row rule only as the top border of the cells beneath it (same
+columns). Not markup the writer produces."""),
     "r1_rule_c_both": ("R1", measure_r1, """\
-Variant C of R1: each between-row rule written on both sides (bottom of the upper row and top of
-the lower row, identical). Not markup the writer produces."""),
+Variant C of R1: each between-row rule on both sides (bottom of the upper row and top of the lower
+row, identical). This is the writer's markup since Q-9; the document is the writer's output
+unchanged. Expected: as run 2 (label rule 96.30, under-spanner 121.55, under-header 146.55)."""),
 }
 
 
@@ -562,9 +575,9 @@ def write_all(spec: pathlib.Path, out: pathlib.Path) -> list[str]:
         save("v6_demog_base5", build_demog(inputs), CASE_PAGE)
     else:
         print("V6 skipped: %s not found (pass the spec directory)" % (inputs / "cases" / "demog"))
-    save("r1_rule_a_bottom", build_r1())
-    rewrite_docx(save("r1_rule_b_top", build_r1()), keep_bottom=False)
-    rewrite_docx(save("r1_rule_c_both", build_r1()), keep_bottom=True)
+    rewrite_docx(save("r1_rule_a_bottom", build_r1()), "bottom")
+    rewrite_docx(save("r1_rule_b_top", build_r1()), "top")
+    save("r1_rule_c_both", build_r1())
     (out / "README.md").write_text(readme(written), encoding="utf-8")
     return written
 
