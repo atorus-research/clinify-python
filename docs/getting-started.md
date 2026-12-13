@@ -1,5 +1,8 @@
 # Getting started
 
+clinify for Python is a port of the R package clinify into Python, with the same functions and
+arguments.
+
 ## Installing
 
 clinify needs Python 3.10 or later and nothing outside the standard library. Your data comes from

@@ -2,8 +2,11 @@
 
 Write paginated clinical study tables and listings to Word .docx files from Python.
 
+clinify for Python is a port of the R package clinify into Python. It keeps R clinify's functions
+and arguments, so a program written for R clinify carries over call by call.
+
 This library is being written under a clean-room process: it is implemented only from an
-independent specification (`atorus-research/clinify-cleanroom-spec`, tag `spec-v1`), the input pack
+independent specification (`atorus-research/clinify-cleanroom-spec`, tag `spec-v2`), the input pack
 that accompanies it, and the public Word file-format standards. See `CLEANROOM.md`.
 
 Licensed under the Apache License, Version 2.0 (`LICENSE`).
