@@ -1,0 +1,6 @@
+w1_native.pdf          plain pitch 10.25  extra above: cellpad9 8.75  spacebefore9 9.0  auto -0.25  both 18.03
+w1_compat15.pdf        plain pitch 10.25  extra above: cellpad9 8.75  spacebefore9 9.0  auto -0.25  both 18.03
+w1_compat14.pdf        plain pitch 10.25  extra above: cellpad9 8.75  spacebefore9 9.0  auto -0.25  both 18.03
+w1_compat12.pdf        plain pitch 10.25  extra above: cellpad9 8.75  spacebefore9 9.0  auto -0.25  both 18.03
+w1_compat11.pdf        plain pitch 10.25  extra above: cellpad9 8.75  spacebefore9 9.0  auto -0.25  both 18.03
+w1_nocompat.pdf        plain pitch 10.25  extra above: cellpad9 8.75  spacebefore9 9.0  auto -0.25  both 18.03

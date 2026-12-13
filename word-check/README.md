@@ -132,3 +132,31 @@ exactly the requested top padding and nothing more. No table, row, cell or parag
 these documents adds space above the text. The ~5 pt by which the reference exceeds `size` is not
 something Word adds to this markup. Whatever produces it is in how the reference document was
 written. This question goes to the R clinify maintainer.
+
+## V6, Word on its own (2026-12-13)
+
+Run without clinify, to see what Word itself does with top padding. Word built the table: a new
+blank document, a 12-row, 2-column table made through Word's scripting interface
+(`2026-12-13-v6-native/build_table.applescript`). All text was Courier New 9 pt, single spacing,
+space before and after 0. Four rows were then given one setting each, through Word's own
+properties:
+
+- row 3: cell top padding 9 pt;
+- row 5: paragraph space before 9 pt;
+- row 7: paragraph space before "auto";
+- row 9: cell top padding 9 pt and paragraph space before 9 pt.
+
+The document was saved by Word and exported to PDF by Word. Copies were made with the compatibility
+mode set to 11, 12, 14 and 15, and with no compatibility settings at all. Text tops were measured
+with `pdftotext -bbox` (`2026-12-13-v6-native/measure.py`; output in `results.txt`).
+
+| Setting | Space added above the row, compared with an unpadded row (pt) |
+|---|---|
+| Cell top padding 9 | 8.75 |
+| Space before 9 | 9.00 |
+| Space before "auto" | 0 (−0.25) |
+| Both of the above | 18.03 |
+
+The unpadded line pitch was 10.25 pt. The results were the same in every compatibility mode.
+Word adds exactly the requested amount, whether padding is set on the cell or on the paragraph, and
+adds nothing of its own. In Word's own behaviour, a row padded by `size` sits `size` lower.
