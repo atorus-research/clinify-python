@@ -106,3 +106,29 @@ shared words even when a page's words differ. Reports: `2026-12-13-run3/<name>.t
 - No repair prompt in Word for any of the twelve documents.
 - Still not done: the V4 by-hand look at the header and footer editing view; the V6 by-hand
   investigation; Word on Windows.
+
+## V4 and V6 by hand (2026-12-13)
+
+Done through Word's scripting interface (AppleScript), which reads the same settings that Word's
+dialogs show. Documents as in run 3.
+
+**V4** (`v4_header_footer.docx`). In Word's model, the page header story ends at character 70 and
+its table ends at character 70. The page footer story ends at 22, and its table ends at 22. Word
+added no paragraph after either table, and showed no repair prompt.
+
+**V6** (`v6_demog_base0.docx`, `GROUP_PAD_BASE` = 0). The settings Word reports for the first cell
+of each row:
+
+| Row | Cell top padding | Cell bottom padding | Row height rule | Paragraph space before / after | Line spacing |
+|---|---|---|---|---|---|
+| 3, "Sex n (%)" | 6.0 | 0 | auto | 0 / 0.2 | single |
+| 6, "Age (Years)" | 9.0 | 0 | auto | 0 / 0.2 | single |
+| 10, "Race n (%)" | 9.0 | 0 | auto | 0 / 0.2 | single |
+| 14, "Height at Baseline" | 9.0 | 0 | auto | 0 / 0.2 | single |
+
+Measured in Word's PDF (run 3 `measure`): padded rows take 8.75–9.00 pt more than the unpadded
+line pitch in `v6_demog_base0`, and 13.75–14.00 pt more in `v6_demog_base5`. Word therefore adds
+exactly the requested top padding and nothing more. No table, row, cell or paragraph setting in
+these documents adds space above the text. The ~5 pt by which the reference exceeds `size` is not
+something Word adds to this markup. Whatever produces it is in how the reference document was
+written. This question goes to the R clinify maintainer.
