@@ -412,23 +412,40 @@ def _next_rule(rules: list, after: float) -> Optional[tuple]:
     return min(below, key=lambda r: r[1]) if below else None
 
 
-def _outer_edge(name: str, tops: list[float], rules: list, errors: list, notes: list) -> None:
+def _q11(exact: bool, row_bottom: float, rule: tuple) -> tuple[float, str]:
+    """Expected top of a rule on a table's bottom outer edge (QUESTIONS.md Q-11, spec Q24).
+
+    Auto row heights: the row boundary. Exact row heights: Word draws the rule about its own
+    thickness above the boundary, and the writer does not compensate (Q-11), so the expected top
+    is the row boundary minus the rule's measured thickness.
+    """
+    if not exact:
+        return row_bottom, "expected at the row boundary (auto rows)"
+    thick = rule[3] - rule[1]
+    return row_bottom - thick, "expected at the row boundary %.2f - rule thickness %.2f (exact rows, Q-11)" % (
+        row_bottom, thick)
+
+
+def _outer_edge(name: str, tops: list[float], rules: list, errors: list, notes: list,
+                exact: bool = False) -> None:
     """The rule below the last of the uniform rows with line tops ``tops`` against row top + height.
 
     The row height is the measured pitch of the rows (median distance between successive line
-    tops); the last row ends one pitch below its own line top.
+    tops); the last row ends one pitch below its own line top. With ``exact`` (exact row heights)
+    the expected rule top is that boundary minus the rule's thickness (Q-11).
     """
     if len(tops) < 3:
         errors.append("%s: rows not found" % name)
         return
     pitch = statistics.median([b - a for a, b in zip(tops, tops[1:])])
-    exp = tops[-1] + pitch
+    bottom = tops[-1] + pitch
     r = _next_rule(rules, tops[-1])
     if r is None:
         errors.append("%s: no rule below the last row (line top %.2f)" % (name, tops[-1]))
         return
-    line = "%s: rule top %.2f (%.2f thick, %s), expected %.2f (last row line top %.2f + row pitch %.2f)" % (
-        name, r[1], r[3] - r[1], r[4], exp, tops[-1], pitch)
+    exp, why = _q11(exact, bottom, r)
+    line = "%s: rule top %.2f (%.2f thick, %s), expected %.2f (last row line top %.2f + row pitch %.2f; %s)" % (
+        name, r[1], r[3] - r[1], r[4], exp, tops[-1], pitch, why)
     (errors.append(line + "; differs by %.2f" % (r[1] - exp)) if abs(r[1] - exp) > TOL else notes.append(line))
 
 
@@ -452,7 +469,7 @@ def measure_v7(data: dict) -> tuple[list[str], list[str]]:
             # the first body row carries rule_to_body above its text, so the pitch is taken from rows 2..
             # table 2: recorded only (text in an exact row need not sit at its top); judged below
             _outer_edge("page %d end_of_body (table %d, %s rows)" % (n, t, "auto" if t == 1 else "exact %g pt, from the text" % V7_EXACT),
-                        body[1:], rules, errors if t == 1 else notes, notes)
+                        body[1:], rules, errors if t == 1 else notes, notes, exact=(t == 2))
             if t == 2:
                 pitch = statistics.median([b - a for a, b in zip(body[1:], body[2:])])
                 line = "page %d table 2: body row pitch %.2f, expected %.2f (exact)" % (n, pitch, V7_EXACT)
@@ -464,9 +481,10 @@ def measure_v7(data: dict) -> tuple[list[str], list[str]]:
                 end = _next_rule(rules, body[-1])
                 if grey and end is not None:
                     start = max(grey, key=lambda r: r[1])[3]
-                    exp = start + V7_ROWS * V7_EXACT
+                    exp, why = _q11(True, start + V7_ROWS * V7_EXACT, end)
                     line = ("page %d end_of_body (table 2, from the layout): rule top %.2f, expected %.2f "
-                            "(under-header rule bottom %.2f + %d x %g)" % (n, end[1], exp, start, V7_ROWS, V7_EXACT))
+                            "(row boundary = under-header rule bottom %.2f + %d x %g; %s)"
+                            % (n, end[1], exp, start, V7_ROWS, V7_EXACT, why))
                     (errors.append(line + "; differs by %.2f" % (end[1] - exp)) if abs(end[1] - exp) > TOL
                      else notes.append(line))
                 else:
@@ -474,8 +492,9 @@ def measure_v7(data: dict) -> tuple[list[str], list[str]]:
     for t in (1, 2):
         if t not in seen:
             errors.append("table %d not found" % t)
-    notes.append("a rule higher than expected by 0.75-2 pt is what a one-sided rule between rows showed "
-                 "(Q22); record the offset and raise it in QUESTIONS.md")
+    notes.append("Q-11 (spec Q24): on a table with exact row heights Word draws the bottom-edge rule about its "
+                 "own thickness above the row boundary and the writer does not compensate; auto rows and "
+                 "the title rule are expected at the row boundary")
     return errors, notes
 
 
@@ -651,11 +670,13 @@ lines with `under_titles = Rule(1)` (the bottom border of the last title row, in
 and on each page a five-row table with `end_of_body = Rule(1)` and no caption (the bottom border of
 the last body row, with no row beneath). Table 1 (`T1R1`..`T1R5`) has auto row heights; table 2
 (`T2R1`..`T2R5`) has exact 14 pt body rows, so its rows are taller than their text. `measure` checks
-that each rule's top is at the bottom of the last row, within 0.5 pt, and reports the offset: for
-the titles and table 1, the last row's line top + the measured row pitch; for table 2, the bottom of
-the under-header rule (where the first body row starts) + 5 x 14 pt (the line-based value is
-listed too); a rule 0.75-2 pt higher is what a one-sided rule between
-rows showed before Q22. If it is higher, record the offset (and raise it in `QUESTIONS.md`)."""),
+each rule's top within 0.5 pt of its expected position and reports the offset. The row boundary is,
+for the titles and table 1, the last row's line top + the measured row pitch; for table 2, the bottom
+of the under-header rule (where the first body row starts) + 5 x 14 pt (the line-based value is
+listed too, for the record). V7 is closed by QUESTIONS.md Q-11 (spec Q24): with auto row heights
+(titles, table 1) the rule's top is expected at the row boundary; with exact row heights (table 2)
+Word draws it about its own thickness higher, which the writer leaves as it is, so the expected top
+is the row boundary minus the rule's measured thickness. Each line says which expectation applied."""),
     "r1_rule_a_bottom": ("R1", measure_r1, """\
 Not a 09 §9.4 item: the diagnostic for QUESTIONS.md Q-9 (rules drawn higher in Word). A group label
 row, a two-row header with a spanner rule and four body rows, laid out like `listing`. Variant A is

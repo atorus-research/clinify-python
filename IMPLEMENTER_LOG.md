@@ -611,3 +611,42 @@ tracing).
 ### Questions
 
 None new. The spec text was clear on every point used here.
+
+## Session 8 (2026-12-13): V7 closed by Q-11 (measure records Word's exact-row offset)
+
+Scheduled run "clinify clean-room: implementation session 8 (Q-11, V7 measure)". Specification tag
+`spec-v2`; spec `main` adds only `QUESTIONS.md` Q24.
+
+### Sources consulted
+
+- `CLEANROOM.md`, `STATUS.md`, `QUESTIONS.md` (Q-11 answered), `word-check/README.md` (run 4) and
+  `word-check/2026-12-13-run4/v7_bottom_edge.txt`.
+- `clinify-cleanroom-spec` `main`: `PROCESS.md` (Implementer role), `QUESTIONS.md` Q24. Nothing
+  under `reviews/` or `tools/`. No web access; no other sources.
+
+### Change
+
+- **Writer unchanged** (Q-11 / Q24: leave the rule where Word draws it). Only `examples/` and
+  `tests/` changed.
+- `examples/word_checks.py`, `measure v7_bottom_edge`: new helper `_q11` gives the expected top of
+  a bottom-outer-edge rule. Auto row heights (titles, table 1): the row boundary, as before. Exact
+  row heights (table 2, both the layout-based judgement and the text-based note): the row boundary
+  minus the rule's measured thickness. Tolerance unchanged (0.5 pt). Every line says which
+  expectation applied ("auto rows" or "exact rows, Q-11"); the closing note cites Q-11 / spec Q24
+  instead of asking for a question. README text for V7 updated accordingly.
+- With the run 4 values: table 2 rule top 171.33 against 172.30 − 1.00 = 171.30 → PASS (was −0.97,
+  FAIL). The text-based note for table 2 still differs by −0.75 (it is recorded only, as before).
+- Tests (`test_word_checks.py`): `_v7_page` now draws table 2's rule one thickness above the
+  boundary (Word's behaviour); `test_measure_v7` checks the expectation labels and that a
+  compensated rule (on the boundary) is now reported +1.00; new `test_measure_v7_word_run4` builds
+  both pages from the run 4 numbers and expects PASS (layout line: "rule top 171.33, expected
+  171.30").
+
+### Outcome
+
+`python -m pytest`: **199 passed, 6 skipped** (schema validation; polars-only tests, polars not
+installed).
+
+### Questions
+
+None new.

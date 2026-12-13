@@ -106,15 +106,19 @@ def test_v7_markup(written):
 
 
 def _v7_page(t, body_pitch, title_rule_off=0.0, body_rule_off=0.0):
-    """Synthetic V7 page: rules at the bottom of the last row (plus the given offsets)."""
+    """Synthetic V7 page: rules where Word draws them (plus the given offsets).
+
+    The title rule and table 1's rule are at the bottom of the last row; table 2 (exact rows) has
+    its rule 1 pt (its thickness) above the row boundary, as Word draws it (Q-11).
+    """
     titles = [36.0, 46.25, 56.5]
     head_bottom = 101.0  # bottom of the under-header rule: the first body row starts here
     if t == 1:  # auto rows: the text at the row top, the first row 6 pt lower (rule_to_body)
         body = [head_bottom + 6] + [head_bottom + 6 + body_pitch * i for i in range(1, 5)]
         end = body[-1] + body_pitch
-    else:  # exact rows: the text 1 pt below each row top
+    else:  # exact rows: the text 1 pt below each row top; rule one thickness above the boundary
         body = [head_bottom + 1 + body_pitch * i for i in range(5)]
-        end = head_bottom + 5 * word_checks.V7_EXACT
+        end = head_bottom + 5 * word_checks.V7_EXACT - 1.0
     words = _line_words([("V7-title-%d" % (i + 1), 80, y) for i, y in enumerate(titles)]
                         + [(word_checks.v7_token(t, r + 1), 80, y) for r, y in enumerate(body)])
     rules = [[70, titles[-1] + 10.25 + title_rule_off, 770, titles[-1] + 11.25 + title_rule_off, "#000000"],
@@ -130,21 +134,51 @@ def test_measure_v7():
     errors, notes = word_checks.measure_v7({"pages": pages})
     assert errors == [], errors
     assert sum("under_titles" in n for n in notes) == 2 and sum("end_of_body" in n for n in notes) == 3
-    # a rule drawn 1 pt higher than the bottom of the last row is reported with its offset
+    # each line says which expectation applied (Q-11)
+    assert any("table 1, auto" in n and "row boundary (auto rows)" in n for n in notes)
+    assert any("from the layout" in n and "exact rows, Q-11" in n for n in notes)
+    assert all("Q-11" not in n for n in notes if "under_titles" in n)
+    # a rule drawn 1 pt higher than the bottom of the last row (auto rows) is reported with its offset
     pages = [_v7_page(1, 10.45, body_rule_off=-1.0), _v7_page(2, 14.0, title_rule_off=-0.75)]
     errors, _ = word_checks.measure_v7({"pages": pages})
     assert len(errors) == 2
     assert "end_of_body (table 1" in errors[0] and "differs by -1.00" in errors[0]
     assert "page 2 under_titles" in errors[1] and "differs by -0.75" in errors[1]
-    # table 2 is judged from the layout (under-header rule + 5 x 14 pt), not from its text
+    # table 2 is judged from the layout (under-header rule + 5 x 14 pt - thickness), not from its text
     errors, notes = word_checks.measure_v7({"pages": [_v7_page(1, 10.45), _v7_page(2, 14.0, body_rule_off=-1.0)]})
     assert len(errors) == 1 and "table 2, from the layout" in errors[0] and "differs by -1.00" in errors[0]
     assert any("from the text" in n for n in notes)
+    # an exact-height rule on the row boundary (compensated) no longer matches Word's behaviour
+    errors, _ = word_checks.measure_v7({"pages": [_v7_page(1, 10.45), _v7_page(2, 14.0, body_rule_off=1.0)]})
+    assert len(errors) == 1 and "table 2, from the layout" in errors[0] and "differs by 1.00" in errors[0]
     # an exact-height table whose rows Word did not make 14 pt
     errors, _ = word_checks.measure_v7({"pages": [_v7_page(1, 10.45), _v7_page(2, 12.0)]})
     assert any("expected 14.00 (exact)" in e for e in errors)
     errors, _ = word_checks.measure_v7({"pages": [_v7_page(1, 10.45)]})
     assert errors == ["table 2 not found"]
+
+
+def test_measure_v7_word_run4():
+    """The values recorded in word-check/2026-12-13-run4/v7_bottom_edge.txt (Word, Mac) pass (Q-11)."""
+    titles = [("V7-title-%d" % (i + 1), 80, 56.28 - 10.12 * (2 - i)) for i in range(3)]
+    title_rule = [70, 66.53, 770, 67.53, "#000000"]
+    t1 = [143.80 - 10.50 * (4 - r) for r in range(1, 5)]
+    page1 = {"words": _line_words(titles + [(word_checks.v7_token(1, r + 1), 80, y)
+                                            for r, y in enumerate([t1[0] - 16.5] + t1)]),
+             "rules": [title_rule, [70, 72, 770, 73, "#666666"],
+                       [70, 154.33, 770, 155.33, "#000000"], [70, 549, 770, 550, "#000000"]]}
+    t2 = [159.08 - 14.0 * (4 - r) for r in range(5)]
+    page2 = {"words": _line_words(titles + [(word_checks.v7_token(2, r + 1), 80, y) for r, y in enumerate(t2)]),
+             "rules": [title_rule, [70, 72, 770, 73, "#666666"], [70, 101.80, 770, 102.30, "#666666"],
+                       [70, 171.33, 770, 172.33, "#000000"], [70, 549, 770, 550, "#000000"]]}
+    errors, notes = word_checks.measure_v7({"pages": [page1, page2]})
+    assert errors == [], errors
+    layout = [n for n in notes if "from the layout" in n]
+    assert len(layout) == 1 and "rule top 171.33, expected 171.30" in layout[0] and "Q-11" in layout[0]
+    assert any("table 1, auto" in n and "rule top 154.33" in n and "expected 154.30" in n for n in notes)
+    assert sum("under_titles" in n and "expected 66.40" in n for n in notes) == 2
+    # without Q-11 (rule expected on the boundary 172.30) the same value is 0.97 pt off
+    assert abs(171.33 - 172.30) > word_checks.TOL
 
 
 def _between_row_borders(root):
