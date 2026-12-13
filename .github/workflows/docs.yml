@@ -1,0 +1,55 @@
+# Documentation site: build with MkDocs (--strict) and deploy to GitHub Pages.
+# Site: https://atorus-research.github.io/clinify-python/
+# Needs Settings > Pages > Build and deployment > Source: "GitHub Actions".
+
+name: Docs
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+env:
+  PIP_DISABLE_PIP_VERSION_CHECK: "1"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      # LibreOffice and poppler turn the gallery documents into page previews. If they cannot be
+      # installed, the site still builds and links the .docx files only.
+      - name: Install LibreOffice and poppler (page previews)
+        continue-on-error: true
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libreoffice-writer-nogui poppler-utils fonts-liberation
+      - name: Install
+        run: python -m pip install -e ".[docs]"
+      - name: Build (strict)
+        run: mkdocs build --strict
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

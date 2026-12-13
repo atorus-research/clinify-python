@@ -4,11 +4,24 @@ from __future__ import annotations
 
 
 class ClinifyError(Exception):
-    """Base class of every exception raised by the library."""
+    """Base class of the library's own exceptions.
+
+    Raised directly for a problem found while writing (for example column widths that leave no
+    room for the other columns). Bad arguments raise the built-in ``ValueError`` and ``TypeError``
+    when the call is made; [`ClinColumnError`][clinify.ClinColumnError] is also a ``KeyError`` and
+    [`ClinPaginationError`][clinify.ClinPaginationError] also a ``ValueError``.
+    """
 
 
 class ClinColumnError(ClinifyError, KeyError):
-    """A column name that is not in the table's data."""
+    """A column name that is not in the table's data (also a ``KeyError``).
+
+    The message lists the valid names.
+
+    Attributes:
+        names: The unknown names.
+        valid: The column names of the data.
+    """
 
     def __init__(self, names, valid):
         if isinstance(names, str):
@@ -26,4 +39,4 @@ class ClinColumnError(ClinifyError, KeyError):
 
 
 class ClinPaginationError(ClinifyError, ValueError):
-    """A problem found while planning pages."""
+    """A problem found while planning pages (also a ``ValueError``)."""

@@ -1,0 +1,103 @@
+site_name: clinify for Python
+site_description: Write paginated clinical study tables and listings to Word .docx files from Python.
+site_url: https://atorus-research.github.io/clinify-python/
+repo_url: https://github.com/atorus-research/clinify-python
+repo_name: atorus-research/clinify-python
+edit_uri: edit/main/docs/
+copyright: Copyright &copy; 2026 Atorus Research. Licensed under the Apache License, Version 2.0.
+
+docs_dir: docs
+# docs/README.md is the guide's index when browsing the repository on GitHub; the site uses index.md.
+exclude_docs: |
+  /README.md
+
+theme:
+  name: material
+  features:
+    - navigation.sections
+    - navigation.top
+    - navigation.footer
+    - content.code.copy
+    - search.highlight
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: indigo
+      toggle:
+        icon: material/brightness-7
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: indigo
+      toggle:
+        icon: material/brightness-4
+        name: Switch to light mode
+
+nav:
+  - Home: index.md
+  - Getting started: getting-started.md
+  - User guide:
+      - Worked examples: examples.md
+      - Appearance: appearance.md
+      - Options and defaults: options.md
+      - Caveats: caveats.md
+      - Rendered examples: rendered-examples.md
+  - API reference:
+      - Overview: api/index.md
+      - Building tables: api/tables.md
+      - clin_* modifiers: api/modifiers.md
+      - Documents and writing: api/documents.md
+      - Looks, house styles and options: api/appearance.md
+      - Errors: api/errors.md
+  - Changelog: changelog.md
+  - License: license.md
+
+hooks:
+  - ci/docs_examples.py
+
+extra_css:
+  - stylesheets/extra.css
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.details
+  - pymdownx.highlight
+  - pymdownx.inlinehilite
+  - pymdownx.superfences
+  - pymdownx.snippets:
+      base_path: ["."]
+      check_paths: true
+
+plugins:
+  - search
+  - mkdocstrings:
+      default_handler: python
+      handlers:
+        python:
+          paths: [src]
+          options:
+            docstring_style: google
+            docstring_options:
+              warn_missing_types: false
+            heading_level: 3
+            show_root_heading: true
+            show_root_full_path: false
+            show_source: false
+            show_symbol_type_heading: true
+            show_symbol_type_toc: true
+            members_order: source
+            filters: ["!^_"]
+            merge_init_into_class: true
+            separate_signature: true
+            show_signature_annotations: true
+            signature_crossrefs: true
+
+validation:
+  omitted_files: warn
+  absolute_links: warn
+  unrecognized_links: warn
+  anchors: warn

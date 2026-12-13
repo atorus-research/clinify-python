@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "clinify"
-version = "0.1.0.dev0"
+version = "0.1.0"
 description = "Write paginated clinical study tables and listings to Word .docx files"
 readme = "README.md"
 license = "Apache-2.0"
@@ -19,6 +19,16 @@ polars = ["polars>=0.20"]
 numpy = ["numpy>=1.23"]
 all = ["pandas>=1.5", "polars>=0.20", "numpy>=1.23"]
 test = ["pytest>=7"]
+# The documentation site (mkdocs.yml): `pip install -e ".[docs]"`, then `mkdocs serve` or
+# `mkdocs build --strict`. pandas runs the gallery examples; ruff formats signatures.
+docs = [
+    "mkdocs>=1.6",
+    "mkdocs-material>=9.5",
+    "mkdocstrings[python]>=1.0",
+    "mkdocstrings-python>=2.0",
+    "pandas>=1.5",
+    "ruff>=0.5",
+]
 
 [tool.setuptools.packages.find]
 where = ["src"]

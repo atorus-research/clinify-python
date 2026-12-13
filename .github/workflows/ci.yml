@@ -16,7 +16,7 @@ permissions:
 
 env:
   SPEC_REPO: atorus-research/clinify-cleanroom-spec
-  SPEC_REF: spec-v1
+  SPEC_REF: spec-v2
   CLINIFY_SPEC_DIR: ${{ github.workspace }}/clinify-cleanroom-spec
   PIP_DISABLE_PIP_VERSION_CHECK: "1"
 

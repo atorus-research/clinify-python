@@ -39,7 +39,15 @@ class DocSpec:
 
 
 class ClinDoc:
-    """An immutable document of one or more tables, with one set of titles and footnotes."""
+    """An immutable document of one or more tables, with one set of titles and footnotes.
+
+    Create one with [`clindoc`][clinify.clindoc] or [`as_clindoc`][clinify.as_clindoc] and write it
+    with [`write_clindoc`][clinify.write_clindoc]. Each table starts on a new page and page numbers
+    run on across the tables. A document takes ``clin_add_titles``, ``clin_add_footnotes``,
+    ``clin_add_footnote_page``, ``clin_replace_pagenums``, ``clin_part_style`` (text parts),
+    ``clin_rules`` (the last three positions) and ``clin_house_style`` as methods, each returning a
+    new document.
+    """
 
     __slots__ = ("_spec",)
 
@@ -54,10 +62,12 @@ class ClinDoc:
 
     @property
     def spec(self) -> DocSpec:
+        """The document's internal settings (read only; for inspection and tests)."""
         return self._spec
 
     @property
     def tables(self) -> tuple[ClinTable, ...]:
+        """The tables, in document order."""
         return self._spec.tables
 
     def pages(self):
@@ -75,6 +85,7 @@ class ClinDoc:
         )
 
     def to_html(self, pages: Optional[Sequence[int]] = None) -> str:
+        """HTML preview of chosen pages; see [`ClinTable.to_html`][clinify.ClinTable.to_html]."""
         from .preview import preview_html
 
         return preview_html(self, pages)
@@ -84,7 +95,20 @@ class ClinDoc:
 
 
 def as_clindoc(x: ClinTable) -> ClinDoc:
-    """Wrap one table; its titles, footnotes and footnote page become the document's."""
+    """Make a document of one table.
+
+    The table's titles, footnotes, footnote page, their styles and row heights become the
+    document's. A [`ClinDoc`][clinify.ClinDoc] is returned as it is.
+
+    Args:
+        x: The table.
+
+    Returns:
+        A new [`ClinDoc`][clinify.ClinDoc].
+
+    Raises:
+        TypeError: ``x`` is not a table.
+    """
     if isinstance(x, ClinDoc):
         return x
     if not isinstance(x, ClinTable):
@@ -107,7 +131,31 @@ def as_clindoc(x: ClinTable) -> ClinDoc:
 
 
 def clindoc(*tables: Union[ClinTable, Sequence[ClinTable]]) -> ClinDoc:
-    """Create a document from tables given separately or as one list."""
+    """Make a document of several tables.
+
+    Each table starts on a new page; page numbers run on across the tables. With one table this is
+    [`as_clindoc`][clinify.as_clindoc]. With several, the document has one set of titles and
+    footnotes, set on the document; the tables' own titles, footnotes and footnote page are ignored
+    (with a ``UserWarning`` if any has them), and the document's text uses the library's default
+    row heights.
+
+    Args:
+        *tables: Tables, given separately or as one list.
+
+    Returns:
+        A new [`ClinDoc`][clinify.ClinDoc].
+
+    Raises:
+        ValueError: No tables.
+        TypeError: Something other than a table.
+
+    Example:
+        ```python
+        doc = (clindoc(t_demog, t_vitals)
+               .clin_add_titles(["Study HLW-2208", "Page {PAGE} of {NUMPAGES}"]))
+        write_clindoc(doc, "tables.docx")
+        ```
+    """
     from .defaults import options
 
     flat: list[ClinTable] = []
@@ -136,7 +184,24 @@ def clindoc(*tables: Union[ClinTable, Sequence[ClinTable]]) -> ClinDoc:
 
 
 def write_clindoc(x: Union[ClinTable, ClinDoc], file: Union[str, os.PathLike, BinaryIO], *, compresslevel: int = 6) -> None:
-    """Write a table or document to a .docx file (a path, written atomically, or a binary file object)."""
+    """Write a table or document to a Word ``.docx`` file.
+
+    The page setup is the option ``docx`` ([`clinify_docx_default`][clinify.clinify_docx_default]).
+    A path is written to a temporary file in the same folder and then moved into place, so a failed
+    write leaves no partial file.
+
+    Args:
+        x: A [`ClinTable`][clinify.ClinTable] (written as [`as_clindoc(x)`][clinify.as_clindoc]) or
+            a [`ClinDoc`][clinify.ClinDoc].
+        file: A path, or a binary file object (``io.BytesIO()``, for example), which is written to
+            and left open.
+        compresslevel: ZIP compression level, 0 to 9.
+
+    Raises:
+        TypeError: ``x`` is not a table or document, or ``file`` is neither a path nor writable.
+        ValueError: ``compresslevel`` out of range.
+        ClinifyError: The column widths on a page leave no room for the columns without a width.
+    """
     from .defaults import clinify_docx_default
     from .docx.writer import write_document
 

@@ -650,3 +650,74 @@ installed).
 ### Questions
 
 None new.
+
+## Session 9 (2026-12-13): documentation site and 0.1.0
+
+Scheduled run "clinify clean-room: implementation session 9 (docs site, 0.1.0)". Specification tag
+`spec-v2`.
+
+### Sources consulted
+
+- This repository: `CLEANROOM.md`, `STATUS.md`, `README.md`, `docs/*.md`, the source in
+  `src/clinify/`, `pyproject.toml`, `.github/workflows/ci.yml`, `LICENSE`.
+- `clinify-cleanroom-spec` at `spec-v2`: `PROCESS.md` (Implementer role), `spec/01-public-api.md`
+  and `spec/02-appearance-api.md` (for the docstrings). Nothing under `reviews/` or `tools/`.
+- Tool documentation only, from the installed packages' own behaviour and my knowledge of their
+  documented configuration: MkDocs (configuration, `hooks`, `exclude_docs`, `validation`,
+  `File.generated`), Material for MkDocs (theme options), mkdocstrings and its Python handler
+  (`:::` directives, handler options, Google-style docstrings), pymdown-extensions (snippets,
+  superfences), GitHub Actions' `actions/upload-pages-artifact` and `actions/deploy-pages`. No web
+  browsing; no other table-formatting or Word-writing library, R package or earlier port consulted.
+- PyPI packages installed with pip (all permissive): `mkdocs` 1.6.1 (BSD-2-Clause),
+  `mkdocs-material` 9.8.2 (MIT), `mkdocstrings[python]` 1.0.8 (ISC) with `mkdocstrings-python`
+  2.0.11 (ISC), `griffelib` 2.4.1 (ISC), `mkdocs-autorefs` 1.4.5 (ISC), `pymdown-extensions`
+  13.1.2 (MIT), `ruff` 0.17.7 (MIT, signature formatting) and their dependencies. Already present:
+  pandas, numpy, lxml, pypdf, pypdfium2, pytest; LibreOffice and poppler's `pdftoppm` (system).
+
+### Changes
+
+- **Site** (`mkdocs.yml`, Material theme, `site_url` https://atorus-research.github.io/clinify-python/):
+  home page `docs/index.md` from the README's opening; nav Home, Getting started, User guide
+  (worked examples, appearance, options, caveats, rendered examples), API reference, Changelog
+  (`CHANGELOG.md` via snippets), License (Apache-2.0, copyright Atorus Research, full text via
+  snippets). `docs/README.md` stays as the GitHub index and is excluded from the site. Internal
+  links needed no changes; `mkdocs build --strict` passes with link and anchor validation on.
+- **API reference** (`docs/api/`): overview, building tables, `clin_*` modifiers (pagination;
+  headers, widths, alignment; spacing; titles and footnotes), documents and writing, looks / house
+  styles / options, errors. Every name in `clinify.__all__` has an entry (`options` through
+  `clinify.defaults.Options`); `tests/test_docs.py` checks this.
+- **Docstrings**: every public function and class now has a Google-style docstring with Args,
+  Returns, Raises and, where useful, an example, written from spec 01 and 02 and the user guide.
+  Methods without docstrings (`ClinTable.displayed_columns`, `header_depth`, `to_html`, `spec`;
+  `ClinDoc.tables`, `to_html`; `PageSetup.from_inches`, `letter`, `a4`; `Options.get`, `set`,
+  `using`; `HouseStyle.with_*`; `Look.is_empty`) and `TextBlock`, `PlannedPage`, `UNSET` got one.
+  The package docstring now cites `spec-v2`. No code changed.
+- **Rendered examples**: three programs in `docs/gallery/` (demographics summary, adverse event
+  listing, column sets across pages) with invented data. The MkDocs hook `ci/docs_examples.py`
+  runs them in a temporary folder on every build, adds the `.docx` files to the site and, when
+  `soffice` and `pdftoppm` are available, a PDF and PNG previews of the first pages; without them
+  (or with `CLINIFY_DOCS_PREVIEWS=0`) the page links the documents only and the build still
+  passes. A failing example fails the build. Checked both ways here.
+- **Deployment**: `.github/workflows/docs.yml` (push to `main`, manual dispatch): installs
+  LibreOffice Writer, poppler and Liberation fonts (`continue-on-error`), `pip install -e
+  ".[docs]"`, `mkdocs build --strict`, `actions/upload-pages-artifact@v3`,
+  `actions/deploy-pages@v4`. New `docs` optional-dependency group in `pyproject.toml`.
+- **Release prep**: version 0.1.0 in `pyproject.toml` and `clinify.__version__`; `CHANGELOG.md`;
+  `ci.yml` `SPEC_REF: spec-v2`; README documentation section points at the site, the clean-room
+  paragraph is in the past tense, "Status: work in progress" replaced by the release note;
+  `site/` ignored.
+
+### Observation
+
+LibreOffice clips the group label of a page when `clin_row_height(body=..., rule="exact")` is set
+(label rows take the body pitch, 01 §4.8, plus the label's own space above). Seen while making the
+gallery previews; Word not checked. The gallery uses the default rule. Recorded in `STATUS.md`.
+
+### Outcome
+
+`python -m pytest`: **250 passed, 6 skipped** (schema validation; polars-only tests, polars not
+installed). `mkdocs build --strict`: passes (2-3 s, previews included).
+
+### Questions
+
+None new.

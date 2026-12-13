@@ -58,12 +58,47 @@ class _Unset:
 
 
 UNSET: Any = _Unset()
+"""Marker for "not given" in [`clin_rules`][clinify.clin_rules]: a position left ``UNSET`` keeps its
+rule, while ``None`` removes it. It is false in a boolean context."""
 Unset = _Unset
 
 
 @dataclass(frozen=True)
 class Look:
-    """Text and cell formatting; ``None`` fields are taken from the level below (02 §2.5)."""
+    """A bundle of text and cell formatting.
+
+    Every field is optional: ``None`` means "not set here", and the value is taken from the level
+    below (see *Which instruction wins* in the Appearance guide). Values are checked when the look
+    is created.
+
+    Attributes:
+        font: Font family name, for example ``"Courier New"``.
+        size: Font size in points, a multiple of 0.5.
+        bold: Bold text.
+        italic: Italic text.
+        underline: Single underline.
+        color: Text colour, six hex digits (``"#1F3864"`` or ``"1F3864"``).
+        fill: Cell background colour, six hex digits.
+        align: ``"left"``, ``"center"``, ``"right"`` or ``"justify"``.
+        valign: ``"top"``, ``"middle"`` or ``"bottom"``.
+        indent: Left indent of the text inside the cell, in points.
+        space_above: Space between the cell's top edge and the text, in points.
+        space_below: Space between the text and the cell's bottom edge, in points.
+        space_left: Inner margin at the left of the cell, in points.
+        space_right: Inner margin at the right of the cell, in points.
+        wrap: ``False`` keeps the text on one line.
+
+    Raises:
+        ValueError: A size that is not a positive multiple of 0.5, a colour that is not six hex
+            digits, an unknown alignment, a negative space or an empty font name.
+        TypeError: A value of the wrong type.
+
+    Example:
+        ```python
+        centred = Look(align="center")
+        Look(font="Arial", size=8, bold=True, fill="#F2F2F2")
+        ```
+    """
 
     font: Optional[str] = None
     size: Optional[float] = None
@@ -110,7 +145,14 @@ class Look:
                     raise ValueError("%s must be >= 0; got %r" % (name, v))
 
     def merged_over(self, lower: "Look") -> "Look":
-        """Fields set here win; unset ones come from ``lower``."""
+        """Combine two looks: fields set here win, unset ones come from ``lower``.
+
+        Args:
+            lower: The look underneath (``None`` returns this look).
+
+        Returns:
+            A new look.
+        """
         if lower is None:
             return self
         vals = {}
@@ -120,6 +162,7 @@ class Look:
         return Look(**vals)
 
     def is_empty(self) -> bool:
+        """True when no field is set."""
         return all(getattr(self, f) is None for f in _LOOK_FIELDS)
 
 
@@ -129,7 +172,23 @@ EMPTY_LOOK = Look()
 
 @dataclass(frozen=True)
 class Rule:
-    """A horizontal ruled line (02 §2.1)."""
+    """A horizontal ruled line, for [`clin_rules`][clinify.clin_rules] and
+    [`clin_spanner_rule`][clinify.clin_spanner_rule].
+
+    Attributes:
+        width: Thickness in points, from 0.25 to 12, rounded to the nearest 1/8 pt.
+        color: Six hex digits, with or without ``#``.
+        style: ``"solid"``, ``"double"``, ``"dotted"`` or ``"dashed"``.
+
+    Raises:
+        ValueError: A width out of range, a bad colour or an unknown style.
+
+    Example:
+        ```python
+        Rule(0.5)                           # 0.5 pt solid black
+        Rule(1, "#000000", "double")
+        ```
+    """
 
     width: float = 1.0
     color: str = "#000000"
@@ -203,7 +262,34 @@ def refine_parts(current: Mapping[str, PartStyle], given: Mapping[str, Any], res
 
 @dataclass(frozen=True)
 class HouseStyle:
-    """A company's or study's conventions (02 §2.4)."""
+    """A company's or a study's formatting conventions, kept in one value.
+
+    Register one with ``clinify.options.set(house_style=...)`` so that every table created
+    afterwards starts from it, or set it on one table or document with
+    [`clin_house_style`][clinify.clin_house_style]. What it sets replaces the library's own choice;
+    what it leaves out stays as the library has it. Build one up with the ``with_*`` methods.
+
+    Attributes:
+        parts: Looks by part (``table``, ``header``, ``body``, ``group_label``, ``caption``,
+            ``titles``, ``footnotes``, ``footnote_page``), as for
+            [`clin_part_style`][clinify.clin_part_style].
+        columns: Looks for the body cells of columns with these names, in any table that has them
+            (names not in a table's data are ignored).
+        rules: Rules by position, as for [`clin_rules`][clinify.clin_rules]; ``None`` for no rule.
+
+    Raises:
+        ValueError: An unknown part or rule position.
+        TypeError: A value that is not a ``Look`` or ``Rule``.
+
+    Example:
+        ```python
+        house = (HouseStyle()
+                 .with_parts(table=Look(font="Arial", size=8))
+                 .with_columns(AESEV=Look(align="center"))
+                 .with_rules(end_of_body=Rule(0.75)))
+        clinify.options.set(house_style=house)
+        ```
+    """
 
     parts: Mapping[str, Any] = field(default_factory=dict)
     columns: Mapping[str, Look] = field(default_factory=dict)
@@ -230,9 +316,21 @@ class HouseStyle:
         object.__setattr__(self, "rules", MappingProxyType(rules))
 
     def with_parts(self, **parts) -> "HouseStyle":
+        """A copy with part looks refined, field by field, as by [`clin_part_style`][clinify.clin_part_style].
+
+        Args:
+            **parts: Part name = a ``Look``, or (for ``header`` and the text parts) a mapping of
+                level or line number to ``Look``.
+        """
         return dataclasses.replace(self, parts=refine_parts(self.parts, parts, reset=False))
 
     def with_columns(self, mapping: Optional[Mapping[str, Look]] = None, /, **columns) -> "HouseStyle":
+        """A copy with column looks refined, field by field.
+
+        Args:
+            mapping: Looks for column names that are not Python identifiers, given positionally.
+            **columns: Column name = ``Look``.
+        """
         given = dict(mapping or {})
         given.update(columns)
         cols = dict(self.columns)
@@ -243,6 +341,11 @@ class HouseStyle:
         return dataclasses.replace(self, columns=cols)
 
     def with_rules(self, **positions) -> "HouseStyle":
+        """A copy with rules set by position (see [`clin_rules`][clinify.clin_rules]).
+
+        Args:
+            **positions: Position = ``Rule``, or ``None`` for no rule.
+        """
         rules = dict(self.rules)
         for pos, v in positions.items():
             if pos not in RULE_POSITIONS:
@@ -286,7 +389,39 @@ def clin_part_style(
     footnote_page: Any = None,
     reset: bool = False,
 ):
-    """Set the look of whole parts of the output; a second call refines the first."""
+    """Set the look of whole parts of the output.
+
+    Parts are ``table`` (every table cell), ``header``, ``body``, ``group_label``, ``caption``,
+    ``titles``, ``footnotes`` and ``footnote_page``. A plain ``Look`` applies to the whole part; a
+    mapping (for ``header`` and the three text parts) applies to header levels or lines, over the
+    part's own look. A second call refines the first, field by field. A level or line number that
+    does not exist when the document is written is ignored with a ``UserWarning``.
+
+    Args:
+        x: A [`ClinTable`][clinify.ClinTable], or a [`ClinDoc`][clinify.ClinDoc] (``titles``,
+            ``footnotes`` and ``footnote_page`` only).
+        table: Look of every cell of the table: header, body, group label and caption.
+        header: Look of the column header cells, or a mapping of header level (1 = top) to look.
+        body: Look of the data rows.
+        group_label: Look of the group label row.
+        caption: Look of the caption row.
+        titles: Look of the title lines, or a mapping of line number (1 = first) to look.
+        footnotes: Look of the footnote lines, or a mapping of line number to look.
+        footnote_page: Look of the footnote page lines, or a mapping of line number to look.
+        reset: Replace the named parts' looks instead of refining them.
+
+    Returns:
+        A new table or document.
+
+    Raises:
+        ValueError: A table part given for a document, or a bad level or line key.
+        TypeError: ``x`` is not a table or document, or a value is not a ``Look``.
+
+    Example:
+        ```python
+        ct = ct.clin_part_style(header=Look(align="center"), footnotes={2: Look(italic=True)})
+        ```
+    """
     kind = _table_or_doc(x)
     given = {
         k: v
@@ -316,7 +451,28 @@ def _column_args(x, mapping, columns, what: str) -> dict:
 
 
 def clin_column_style(x, mapping: Optional[Mapping[str, Look]] = None, /, *, apply_to: str = "body", **columns: Look):
-    """Set the look of named columns' body cells, column labels, or both."""
+    """Set the look of named columns.
+
+    A column style wins over part styles. A second call refines the first, per column and field by
+    field. A column that is not on a given page (with [`clin_alt_pages`][clinify.clin_alt_pages])
+    has no cells there. Upper header cells belong to several columns and are styled by level with
+    [`clin_part_style(header={...})`][clinify.clin_part_style].
+
+    Args:
+        x: The table.
+        mapping: Looks for column names that are not Python identifiers, given positionally.
+        apply_to: ``"body"`` (the column's body cells), ``"header"`` (its label in the bottom
+            header row) or ``"both"``.
+        **columns: Column name = ``Look``.
+
+    Returns:
+        A new table.
+
+    Raises:
+        ClinColumnError: A column is not in the data.
+        ValueError: An unknown ``apply_to``.
+        TypeError: ``x`` is not a table, or a value is not a ``Look``.
+    """
     from .table import ClinTable
 
     if not isinstance(x, ClinTable):
@@ -335,7 +491,32 @@ def clin_column_style(x, mapping: Optional[Mapping[str, Look]] = None, /, *, app
 
 
 def clin_row_style(x, by: str, style: Any, *, columns: Optional[Sequence[str]] = None, drop: bool = False):
-    """Set the look of body rows chosen by a variable in the data."""
+    """Set the look of body rows chosen by a variable in the data.
+
+    Because rows are chosen by their data, a style follows its row to whatever page it lands on. A
+    row style wins over part and column styles. Several calls combine; where two set the same field
+    of the same cell, the later call wins.
+
+    Args:
+        x: The table.
+        by: A column of the data.
+        style: A ``Look`` for every row where ``by`` holds a value (not missing and not empty), or a
+            mapping of value to ``Look``: a row whose ``by`` value equals a key gets that look.
+        columns: Limit the look to these displayed columns. Default: all of them.
+        drop: Hide ``by``.
+
+    Returns:
+        A new table.
+
+    Raises:
+        ClinColumnError: ``by`` or a name in ``columns`` is not in the data.
+        TypeError: ``x`` is not a table, or ``style`` is not a ``Look`` or a mapping of looks.
+
+    Example:
+        ```python
+        ct = ct.clin_row_style("rowtype", {"category": Look(bold=True)}, drop=True)
+        ```
+    """
     from .errors import ClinColumnError
     from .table import ClinTable
 
@@ -381,7 +562,39 @@ def clin_rules(
     above_footnote_page: Any = UNSET,
     under_titles: Any = UNSET,
 ):
-    """Set the rules of the output by position; ``None`` removes a rule."""
+    """Set the horizontal rules of the output by position.
+
+    A position left [`UNSET`][clinify.UNSET] keeps its rule; ``None`` removes it; a
+    [`Rule`][clinify.Rule] sets it. Defaults are those of the house style.
+
+    Args:
+        x: A [`ClinTable`][clinify.ClinTable], or a [`ClinDoc`][clinify.ClinDoc] (the last three
+            positions only).
+        above_header: Top edge of the column header (not drawn when a group label is present).
+            Default 1 pt grey ``#666666``.
+        under_header: Under the bottom header row, across the table. Default 1 pt grey ``#666666``.
+        under_spanners: Under the non-blank cells of the upper header rows (see
+            [`clin_spanner_rule`][clinify.clin_spanner_rule]). Default 1 pt black.
+        under_group_label: Under the group label row. Default 1 pt black.
+        end_of_body: Under the last body row of each page. Default none.
+        above_caption: Above the caption row, on pages with a caption; when both this and
+            ``end_of_body`` are set, one rule is drawn there. Default none.
+        above_footnotes: Above the footnotes in the page footer. Default 1 pt black.
+        above_footnote_page: Above the text of the footnote page. Default 1 pt black.
+        under_titles: Under the titles. Default none.
+
+    Returns:
+        A new table or document.
+
+    Raises:
+        ValueError: A table position given for a document.
+        TypeError: ``x`` is not a table or document, or a value is not a ``Rule`` or ``None``.
+
+    Example:
+        ```python
+        ct = ct.clin_rules(end_of_body=Rule(0.5), above_header=None)
+        ```
+    """
     kind = _table_or_doc(x)
     given = {
         k: v
@@ -404,7 +617,21 @@ def clin_rules(
 
 
 def clin_house_style(x, style: HouseStyle):
-    """Replace the house-style layer of one table or document."""
+    """Replace the house style of one table or document.
+
+    Normally the house style comes from the option ``house_style`` when the table is created, and
+    this function is not needed.
+
+    Args:
+        x: A [`ClinTable`][clinify.ClinTable] or [`ClinDoc`][clinify.ClinDoc].
+        style: The [`HouseStyle`][clinify.HouseStyle].
+
+    Returns:
+        A new table or document.
+
+    Raises:
+        TypeError: ``x`` is not a table or document, or ``style`` is not a ``HouseStyle``.
+    """
     _table_or_doc(x)
     if not isinstance(style, HouseStyle):
         raise TypeError("style must be a HouseStyle")

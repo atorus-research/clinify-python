@@ -1,6 +1,6 @@
 # Status
 
-As of session 8 (2026-12-13). Specification: `clinify-cleanroom-spec` tag `spec-v2` (revision 4).
+As of session 9 (2026-12-13). Version **0.1.0**. Specification: `clinify-cleanroom-spec` tag `spec-v2` (revision 4).
 
 ## Done
 
@@ -23,11 +23,13 @@ As of session 8 (2026-12-13). Specification: `clinify-cleanroom-spec` tag `spec-
 | G2 (session 7) | `geometry.py compare`: padded-row allowance of 09 §9.4 step 2 (reference − 5k pt, ±(tol + 0.2k)); header/footer and k = 0 unchanged; `--no-pad-allowance` | `test_geometry.py::test_pad_allowance_*`, `test_padded_*`, `test_command_line` |
 | W3 (session 7) | `word_checks.py`: V6 now one document (`v6_demog`, checks 9 pt); **V7** `v7_bottom_edge` + `measure` | `test_word_checks.py::test_v6_padding_exactly_size`, `test_measure_v6`, `test_v7_markup`, `test_measure_v7` |
 | Q11 (session 8) | Q-11 / Q24: V7 closed. Writer unchanged; `measure v7_bottom_edge` expects a bottom-edge rule on exact-height rows one rule thickness above the row boundary (auto rows: at the boundary), says which expectation applied and cites Q-11; run 4 values now PASS (171.33 vs 171.30) | `test_word_checks.py::test_measure_v7`, `test_measure_v7_word_run4` |
+| D1 (session 9) | documentation site: MkDocs + Material (`mkdocs.yml`), home page, user guide, API reference from docstrings (mkdocstrings), rendered examples (`docs/gallery/`, run by the hook `ci/docs_examples.py`; LibreOffice previews when available), changelog and licence pages; public docstrings written out (Args/Returns/Raises) from spec 01/02, behaviour unchanged; `.github/workflows/docs.yml` deploys to GitHub Pages; `docs` extra | `test_docs.py` (every `__all__` name in `docs/api/`, docstrings present, gallery scripts run); `mkdocs build --strict` |
+| V1 (session 9) | release prep: version 0.1.0 (`pyproject.toml`, `__version__`), `CHANGELOG.md`, CI `SPEC_REF` → `spec-v2`, README documentation and clean-room text | full suite passes |
 | R4 (session 4) | review follow-up: the three worked examples in `docs/examples.md` use the names of 09 §9.1 (`<case>/data.csv`, `dat`/`alt`, `ct`/`ct2`, `py_<case>.docx`) | all 23 doc snippets run; full suite passes |
 
 Run: `python -m pytest` (all) or `python -m pytest -m "not slow"`. Tests find the specification's
 `inputs/` at `../clinify-cleanroom-spec` or `$CLINIFY_SPEC_DIR`, and skip those tests otherwise.
-Results here (session 8, polars not installed): 199 passed, 6 skipped. Session 4, with polars: 182
+Results here (session 9, polars not installed): 250 passed, 6 skipped. Session 4, with polars: 182
 passed, 1 skipped; without numpy (polars only) 127 passed, 30 skipped.
 
 Timings (10,000 rows / 800 pages; 10,000 pages): 0.19 s / 0.44 s with numpy, 0.19 s / 0.42 s
@@ -43,11 +45,22 @@ without (budget 5 s each). Details in `IMPLEMENTER_LOG.md`.
    unmodified, set `CLINIFY_OOXML_SCHEMAS` (optionally add the Part 2 OPC schema folder, separated
    by `os.pathsep`), run `python -m pytest tests/test_schema.py -s`; the output lists any part that
    had no schema.
-3. **CI inputs**: add a read-only token for `atorus-research/clinify-cleanroom-spec` as the
+3. **GitHub Pages** (repository owner): Settings › Pages › Build and deployment › Source: **GitHub
+   Actions**; then push to `main` or run the *Docs* workflow by hand. The site is
+   https://atorus-research.github.io/clinify-python/ (Pages on a private repository needs a paid
+   plan; on a public one it is free).
+4. **CI inputs**: add a read-only token for `atorus-research/clinify-cleanroom-spec` as the
    repository secret `SPEC_REPO_TOKEN`. Without it, CI skips every test that needs the input pack
    (cases, parity fixtures, reference PDFs); the other tests run.
 
 ## Known gaps and notes
+
+- Docs site: built here with `mkdocs build --strict` (MkDocs 1.6.1, Material 9.8.2, mkdocstrings
+  1.0.8 / python handler 2.0.11); the Pages deployment itself has not run yet (needs the setting
+  above). Previews on "Rendered examples" are LibreOffice renderings, not Word. In LibreOffice a
+  group label row is clipped when `clin_row_height(rule="exact")` is set (the body pitch also
+  applies to label rows); the gallery example therefore uses the default `"atleast"` rule. Not
+  checked in Word.
 
 - Microsoft Word (Mac 16.115.3, runs 1-3, 2026-12-12/13, `word-check/`): run 3 (session 6 markup)
   passed `geometry.py compare` for all three cases and every `measure`. Run 4 (session 7 markup):

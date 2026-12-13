@@ -12,6 +12,19 @@ from .frames import _is_missing_scalar
 
 @dataclass(frozen=True)
 class PlannedPage:
+    """One planned page of a table, as returned by [`ClinTable.pages`][clinify.ClinTable.pages].
+
+    Attributes:
+        rows: Row positions in the data (0-based, ascending, contiguous): a numpy array when numpy
+            is installed, otherwise a ``range``.
+        columns: The displayed columns on this page, in order.
+        label: The group label values (one per ``group_by`` column), or ``None``.
+        caption: The caption printed under the last row, or ``None``.
+        table_index: Position of the table in its document (0 for the first).
+        alt_index: Which column group of [`clin_alt_pages`][clinify.clin_alt_pages] the page shows
+            (0 without it).
+    """
+
     # Row indices into the data, ascending and contiguous: an int64 numpy array when numpy is
     # available, else a ``range`` (numpy is optional: answer to Q-4).
     rows: Sequence[int]
@@ -179,7 +192,28 @@ def _key(v: Any):
 
 
 def make_grouped_pagenums(var: Sequence, rows: int):
-    """Page numbers for presorted grouped data: at most ``rows`` items per page within each run."""
+    """Number pages for data sorted by group, at most ``rows`` items a page within each group.
+
+    Useful for building a ``page_by`` column yourself. Numbering starts at 1 and increases across
+    groups; each group starts a new page.
+
+    Args:
+        var: The group values, presorted so that each group's values are together: a sequence,
+            numpy array, pandas Series or polars Series.
+        rows: Maximum items per page, at least 1.
+
+    Returns:
+        A list of page numbers (a numpy array if ``var`` is one), one per item.
+
+    Raises:
+        ValueError: ``var`` is not presorted by group, or ``rows`` is less than 1.
+        TypeError: ``rows`` is not an integer.
+
+    Example:
+        ```python
+        make_grouped_pagenums(["a"] * 7 + ["b"] * 3, 5)   # [1, 1, 1, 1, 1, 2, 2, 3, 3, 3]
+        ```
+    """
     if not V.is_integer(rows):
         raise TypeError("rows must be an integer")
     if rows < 1:

@@ -1,8 +1,9 @@
 """clinify: write paginated clinical study tables and listings to Word .docx files.
 
-Implemented from the clean-room specification (``atorus-research/clinify-cleanroom-spec``,
-tag ``spec-v1``).  Every ``clin_*`` function that takes a table first is also a method of
-``ClinTable`` (and, where it accepts one, of ``ClinDoc``).
+A port of the R package clinify, implemented from the clean-room specification
+(``atorus-research/clinify-cleanroom-spec``, tag ``spec-v2``).  Every ``clin_*`` function that
+takes a table first is also a method of ``ClinTable`` (and, where it accepts one, of ``ClinDoc``).
+Documentation: https://atorus-research.github.io/clinify-python/
 """
 
 from __future__ import annotations
@@ -59,7 +60,7 @@ from .titles import (
     new_title_footnote,
 )
 
-__version__ = "0.1.0.dev0"
+__version__ = "0.1.0"
 
 _TABLE_METHODS = (
     clin_page_by, clin_group_by, clin_alt_pages, clin_auto_page, clin_column_headers, clin_col_widths,

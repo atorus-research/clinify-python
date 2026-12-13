@@ -13,4 +13,6 @@ groups, or several column sets per page), adds titles and footnotes with page nu
 | [Options and defaults](options.md) | page setup, the option registry, surface defaults and the house style |
 | [Caveats](caveats.md) | what the library does not decide or cannot know, and where Word has the last word |
 
-The library is written from an independent specification; see `CLEANROOM.md` in the repository root.
+The same pages, with the API reference and rendered examples, are published at
+https://atorus-research.github.io/clinify-python/. The library was written from an independent
+specification; see `CLEANROOM.md` in the repository root.

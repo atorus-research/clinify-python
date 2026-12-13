@@ -18,8 +18,14 @@ _TOKEN = re.compile(r"\{([A-Za-z_][A-Za-z0-9_]*)\}")
 class TextLine:
     """One title or footnote line: 1, 2 (split) or 3 parts.
 
-    ``align`` is ``None`` when the line takes its default (centred title, left footnote,
-    split for two parts); an explicit value wins over every look (02 §2.5).
+    Lines are made by [`clin_add_titles`][clinify.clin_add_titles] and the related functions, or
+    by [`new_title_footnote`][clinify.new_title_footnote]; there is normally no need to build one.
+
+    Attributes:
+        parts: The text of the line: one part, two (left and right) or three (left, centre,
+            right).
+        align: ``None`` when the line takes its default (single-part titles centred, footnotes
+            left, two parts split); an explicit value wins over every look.
     """
 
     parts: tuple[str, ...]
@@ -34,6 +40,18 @@ class TextLine:
 
 @dataclass(frozen=True)
 class TextBlock:
+    """A block of title, footnote or footnote-page lines.
+
+    Made by [`new_title_footnote`][clinify.new_title_footnote] (for the ``ft`` argument of
+    [`clin_add_titles`][clinify.clin_add_titles] and related functions) and by those functions
+    themselves.
+
+    Attributes:
+        lines: The lines, in order.
+        tokens: Replacements for ``{NAME}`` placeholders in the lines.
+        sect: ``"titles"``, ``"footnotes"`` or ``"footnote_page"``.
+    """
+
     lines: tuple[TextLine, ...]
     tokens: Mapping[str, str] = field(default_factory=lambda: MappingProxyType({}))
     sect: str = "titles"
@@ -143,7 +161,31 @@ def _lines_from_frame(df: Any, sect: str, align: Any) -> Optional[tuple[TextLine
 
 
 def new_title_footnote(x, sect: str = "titles", align: Any = None) -> TextBlock:
-    """Build a prepared block of lines (1 to 3 elements each) for the ``ft`` argument."""
+    """Build a prepared block of lines for the ``ft`` argument of the title and footnote functions.
+
+    Unlike ``ls``, a line here may have three parts, laid out left, centre and right in three equal
+    cells.
+
+    Args:
+        x: A list of lines; each is a string or a sequence of one to three strings.
+        sect: The surface the block is meant for: ``"titles"``, ``"footnotes"`` or
+            ``"footnote_page"``.
+        align: One value per line or one for all, as for
+            [`clin_add_titles`][clinify.clin_add_titles].
+
+    Returns:
+        A [`TextBlock`][clinify.TextBlock].
+
+    Raises:
+        ValueError: An unknown ``sect``, or a line of more than three parts.
+        TypeError: ``x`` is not a list of lines.
+
+    Example:
+        ```python
+        block = new_title_footnote([("Study HLW-2208", "DRAFT", "Page {PAGE} of {NUMPAGES}")])
+        ct = ct.clin_add_titles(ft=block)
+        ```
+    """
     if sect not in ("titles", "footnotes", "footnote_page"):
         raise ValueError("sect must be 'titles', 'footnotes' or 'footnote_page'")
     if not isinstance(x, (list, tuple)):
@@ -182,22 +224,116 @@ def _add(x, sect: str, ls, ft, align, tokens):
 
 
 def clin_add_titles(x, ls=None, ft=None, align=None, tokens=None):
-    """Set the title lines (page header) of a table or document."""
+    """Set the title lines, printed in the page header of every page.
+
+    Replaces earlier titles. A single-part title is centred. ``{PAGE}`` and ``{NUMPAGES}`` always
+    become Word's page-number fields.
+
+    Args:
+        x: A [`ClinTable`][clinify.ClinTable] or a [`ClinDoc`][clinify.ClinDoc].
+        ls: The lines: a list whose items are a string (one part) or a pair of strings (left and
+            right part, a "split" line), or a data frame with columns ``type`` (``"title"``,
+            ``"footnote"``, ``"footnote_page"``), ``text1`` and optionally ``text2`` and ``align``,
+            of which only the rows of this surface are taken (none: ``x`` is returned unchanged).
+        ft: A block made by [`new_title_footnote`][clinify.new_title_footnote], instead of ``ls``.
+            Cannot be combined with ``ls``, ``align`` or ``tokens``.
+        align: One value per line, or one for all: ``"left"``, ``"center"``, ``"right"``, or
+            ``None`` for the default. ``"split"`` is the only value for a two-part line.
+        tokens: A mapping of names to values; ``{NAME}`` in a line is replaced by the value.
+            ``PAGE`` and ``NUMPAGES`` are reserved.
+
+    Returns:
+        A new table or document of the same kind as ``x``.
+
+    Raises:
+        ValueError: Neither or both of ``ls`` and ``ft``, a line of three or more parts, a bad
+            ``align`` value, or a reserved token.
+        TypeError: ``x`` is not a table or document, or ``ls`` / ``ft`` has the wrong type.
+
+    Example:
+        ```python
+        ct = ct.clin_add_titles([("Protocol: HLW-2208", "Page {PAGE} of {NUMPAGES}"),
+                                 "Table 14-2.01", "Summary of Demographic Characteristics"])
+        ```
+    """
     return _add(x, "titles", ls, ft, align, tokens)
 
 
 def clin_add_footnotes(x, ls=None, ft=None, align=None, tokens=None):
-    """Set the footnote lines (page footer) of a table or document."""
+    """Set the footnote lines, printed in the page footer of every page.
+
+    Replaces earlier footnotes. Single-part footnotes are left-aligned. ``{PAGE}`` and
+    ``{NUMPAGES}`` always become Word's page-number fields.
+
+    Args:
+        x: A [`ClinTable`][clinify.ClinTable] or a [`ClinDoc`][clinify.ClinDoc].
+        ls: The lines: a list whose items are a string (one part) or a pair of strings (left and
+            right part, a "split" line), or a data frame with columns ``type`` (``"title"``,
+            ``"footnote"``, ``"footnote_page"``), ``text1`` and optionally ``text2`` and ``align``,
+            of which only the rows of this surface are taken (none: ``x`` is returned unchanged).
+        ft: A block made by [`new_title_footnote`][clinify.new_title_footnote], instead of ``ls``.
+            Cannot be combined with ``ls``, ``align`` or ``tokens``.
+        align: One value per line, or one for all: ``"left"``, ``"center"``, ``"right"``, or
+            ``None`` for the default. ``"split"`` is the only value for a two-part line.
+        tokens: A mapping of names to values; ``{NAME}`` in a line is replaced by the value.
+            ``PAGE`` and ``NUMPAGES`` are reserved.
+
+    Returns:
+        A new table or document of the same kind as ``x``.
+
+    Raises:
+        ValueError: Neither or both of ``ls`` and ``ft``, a line of three or more parts, a bad
+            ``align`` value, or a reserved token.
+        TypeError: ``x`` is not a table or document, or ``ls`` / ``ft`` has the wrong type.
+    """
     return _add(x, "footnotes", ls, ft, align, tokens)
 
 
 def clin_add_footnote_page(x, ls=None, ft=None, align=None, tokens=None):
-    """Set the lines of the footnote page, printed as the first page of the document."""
+    """Set the lines of the footnote page, printed as the first page of the document.
+
+    The footnote page counts in the page numbers. Replaces an earlier footnote page.
+
+    Args:
+        x: A [`ClinTable`][clinify.ClinTable] or a [`ClinDoc`][clinify.ClinDoc].
+        ls: The lines: a list whose items are a string (one part) or a pair of strings (left and
+            right part, a "split" line), or a data frame with columns ``type`` (``"title"``,
+            ``"footnote"``, ``"footnote_page"``), ``text1`` and optionally ``text2`` and ``align``,
+            of which only the rows of this surface are taken (none: ``x`` is returned unchanged).
+        ft: A block made by [`new_title_footnote`][clinify.new_title_footnote], instead of ``ls``.
+            Cannot be combined with ``ls``, ``align`` or ``tokens``.
+        align: One value per line, or one for all: ``"left"``, ``"center"``, ``"right"``, or
+            ``None`` for the default. ``"split"`` is the only value for a two-part line.
+        tokens: A mapping of names to values; ``{NAME}`` in a line is replaced by the value.
+            ``PAGE`` and ``NUMPAGES`` are reserved.
+
+    Returns:
+        A new table or document of the same kind as ``x``.
+
+    Raises:
+        ValueError: Neither or both of ``ls`` and ``ft``, a line of three or more parts, a bad
+            ``align`` value, or a reserved token.
+        TypeError: ``x`` is not a table or document, or ``ls`` / ``ft`` has the wrong type.
+    """
     return _add(x, "footnote_page", ls, ft, align, tokens)
 
 
 def clin_replace_pagenums(x):
-    """Kept for compatibility: page-number tokens always become fields (Q20), so this returns ``x``."""
+    """Kept for programs written after R clinify's pattern; returns ``x`` unchanged.
+
+    ``{PAGE}`` and ``{NUMPAGES}`` in titles, footnotes and the footnote page always become Word's
+    page-number fields, so this function has nothing left to do. Tokens in the column header or
+    body stay as typed.
+
+    Args:
+        x: A [`ClinTable`][clinify.ClinTable] or a [`ClinDoc`][clinify.ClinDoc].
+
+    Returns:
+        ``x`` itself.
+
+    Raises:
+        TypeError: ``x`` is not a table or document.
+    """
     from .doc import ClinDoc
     from .table import ClinTable
 

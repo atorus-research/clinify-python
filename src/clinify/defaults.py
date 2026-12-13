@@ -18,7 +18,35 @@ _MAX_TWIPS = 31680  # Word's limit for margins ([MS-OI29500] 2.1.218)
 
 @dataclass(frozen=True)
 class PageSetup:
-    """Page size, orientation, margins and header/footer distances, in twips (05 §5.3)."""
+    """Page size, orientation, margins and header and footer distances, in twips.
+
+    A twip is 1/20 of a point; 1440 make an inch. The defaults are US Letter, landscape, with Word's
+    default 1 in margins and 0.5 in header and footer distances. ``width`` and ``height`` are those
+    of the page as laid out, so in landscape ``width`` is the long edge. Set the page used for
+    writing with ``clinify.options.set(docx=PageSetup(...))``.
+
+    Attributes:
+        width: Page width.
+        height: Page height.
+        orientation: ``"landscape"`` or ``"portrait"``.
+        margin_top: Top margin.
+        margin_bottom: Bottom margin.
+        margin_left: Left margin.
+        margin_right: Right margin.
+        header: Distance from the top edge of the page to the titles.
+        footer: Distance from the bottom edge of the page to the footnotes.
+
+    Raises:
+        ValueError: An unknown orientation, a non-positive size, a margin outside 0-31680 twips, or
+            margins that leave no room.
+        TypeError: A value that is not a whole number.
+
+    Example:
+        ```python
+        PageSetup.a4()
+        PageSetup.from_inches(width=11, height=8.5, margin_left=0.75, margin_right=0.75)
+        ```
+    """
 
     width: int = 15840
     height: int = 12240
@@ -57,6 +85,7 @@ class PageSetup:
 
     @classmethod
     def from_inches(cls, **kw) -> "PageSetup":
+        """Make a page setup from lengths in inches (``orientation`` as text); others keep their defaults."""
         conv = {}
         for k, v in kw.items():
             conv[k] = v if k == "orientation" else int(round(v * 1440))
@@ -64,11 +93,13 @@ class PageSetup:
 
     @classmethod
     def letter(cls, orientation: str = "landscape") -> "PageSetup":
+        """US Letter (8.5 x 11 in) with the default margins."""
         w, h = (15840, 12240) if orientation == "landscape" else (12240, 15840)
         return cls(width=w, height=h, orientation=orientation)
 
     @classmethod
     def a4(cls, orientation: str = "landscape") -> "PageSetup":
+        """A4 (16838 x 11906 twips in landscape) with the default margins."""
         w, h = (16838, 11906) if orientation == "landscape" else (11906, 16838)
         return cls(width=w, height=h, orientation=orientation)
 
@@ -154,27 +185,92 @@ def _apply_surface(x, surface: str):
 
 
 def clinify_titles_default(x, **kwargs):
-    """Apply the house look for titles."""
+    """Apply the library's look for titles (single-part lines centred).
+
+    Called by [`clintable`][clinify.clintable] when a table is created (or the function registered
+    in its place with ``clinify.options.set(titles=...)``). Calling it later resets the surface: its
+    look returns to the default and any [`clin_part_style`][clinify.clin_part_style] given to ``titles``
+    is removed. Column and row styles, rules and spacing are kept.
+
+    Args:
+        x: The table (or document).
+        **kwargs: Accepted and ignored, as in R.
+
+    Returns:
+        A new table (or document).
+    """
     return _apply_surface(x, "titles")
 
 
 def clinify_footnotes_default(x, **kwargs):
-    """Apply the house look for footnotes and the footnote page."""
+    """Apply the library's look for footnotes and the footnote page (left-aligned).
+
+    Called by [`clintable`][clinify.clintable] when a table is created (or the function registered
+    in its place with ``clinify.options.set(footnotes=...)``). Calling it later resets the surface: its
+    look returns to the default and any [`clin_part_style`][clinify.clin_part_style] given to ``footnotes`` and ``footnote_page``
+    is removed. Column and row styles, rules and spacing are kept.
+
+    Args:
+        x: The table (or document).
+        **kwargs: Accepted and ignored, as in R.
+
+    Returns:
+        A new table (or document).
+    """
     return _apply_surface(x, "footnotes")
 
 
 def clinify_table_default(x, **kwargs):
-    """Apply the house look for the table (header and body)."""
+    """Apply the library's look for the table (header and body).
+
+    Called by [`clintable`][clinify.clintable] when a table is created (or the function registered
+    in its place with ``clinify.options.set(table=...)``). Calling it later resets the surface: its
+    look returns to the default and any [`clin_part_style`][clinify.clin_part_style] given to ``table``, ``header`` and ``body``
+    is removed. Column and row styles, rules and spacing are kept.
+
+    Args:
+        x: The table (or document).
+        **kwargs: Accepted and ignored, as in R.
+
+    Returns:
+        A new table (or document).
+    """
     return _apply_surface(x, "table")
 
 
 def clinify_caption_default(x, **kwargs):
-    """Apply the house look for captions."""
+    """Apply the library's look for captions.
+
+    Called by [`clintable`][clinify.clintable] when a table is created (or the function registered
+    in its place with ``clinify.options.set(caption=...)``). Calling it later resets the surface: its
+    look returns to the default and any [`clin_part_style`][clinify.clin_part_style] given to ``caption``
+    is removed. Column and row styles, rules and spacing are kept.
+
+    Args:
+        x: The table (or document).
+        **kwargs: Accepted and ignored, as in R.
+
+    Returns:
+        A new table (or document).
+    """
     return _apply_surface(x, "caption")
 
 
 def clinify_grouplabel_default(x, **kwargs):
-    """Apply the house look for group labels."""
+    """Apply the library's look for group labels.
+
+    Called by [`clintable`][clinify.clintable] when a table is created (or the function registered
+    in its place with ``clinify.options.set(grouplabel=...)``). Calling it later resets the surface: its
+    look returns to the default and any [`clin_part_style`][clinify.clin_part_style] given to ``group_label``
+    is removed. Column and row styles, rules and spacing are kept.
+
+    Args:
+        x: The table (or document).
+        **kwargs: Accepted and ignored, as in R.
+
+    Returns:
+        A new table (or document).
+    """
     return _apply_surface(x, "grouplabel")
 
 
@@ -216,7 +312,26 @@ def _validate(key: str, value: Any) -> Any:
 
 
 class Options:
-    """The Python counterpart of R options: ``get``, ``set`` and the ``using`` context."""
+    """The option registry, the Python counterpart of R options. Use the instance ``clinify.options``.
+
+    Keys:
+
+    - ``docx``: the [`PageSetup`][clinify.PageSetup] used when a document is written.
+    - ``titles``, ``footnotes``, ``table``, ``caption``, ``grouplabel``: functions taking and
+      returning a ``ClinTable``, applied by [`clintable`][clinify.clintable] to set the look of one
+      surface (default: the ``clinify_*_default`` functions).
+    - ``house_style``: a [`HouseStyle`][clinify.HouseStyle] for new tables, or ``None`` for the
+      library's own.
+    - ``preview_pages``: number of pages an HTML preview shows (integer >= 0, default 3).
+
+    Example:
+        ```python
+        clinify.options.set(docx=PageSetup.a4())
+        with clinify.options.using(preview_pages=5):
+            ...
+        clinify.options.reset()
+        ```
+    """
 
     def __init__(self):
         self._var: contextvars.ContextVar[dict] = contextvars.ContextVar("clinify_options")
@@ -226,11 +341,26 @@ class Options:
         return self._var.get(self._global)
 
     def get(self, key: str) -> Any:
+        """The current value of an option.
+
+        Raises:
+            KeyError: An unknown key.
+        """
         if key not in _KEYS:
             raise KeyError("unknown option %r" % key)
         return self._current()[key]
 
     def set(self, **kw) -> None:
+        """Set options from now on (inside a ``using`` block: until the block ends).
+
+        Args:
+            **kw: Key = value.
+
+        Raises:
+            KeyError: An unknown key.
+            TypeError: A value of the wrong type for its key.
+            ValueError: A bad ``preview_pages``.
+        """
         cur = self._current()
         new = dict(cur)
         for k, v in kw.items():
@@ -242,6 +372,13 @@ class Options:
 
     @contextlib.contextmanager
     def using(self, **kw) -> Iterator["Options"]:
+        """Set options inside a ``with`` block only; the earlier values return when it ends.
+
+        Each thread and asynchronous context sees its own values.
+
+        Args:
+            **kw: Key = value, checked as by [`set`][clinify.defaults.Options.set].
+        """
         new = dict(self._current())
         for k, v in kw.items():
             new[k] = _validate(k, v)
@@ -256,9 +393,11 @@ class Options:
         self._global = _initial()
 
     def house_style(self) -> HouseStyle:
+        """The house style for new tables: the registered one, or the library's."""
         return self.get("house_style") or LIBRARY_HOUSE_STYLE
 
     def surface_functions(self) -> list[Callable]:
+        """The five registered surface functions, in the order ``clintable`` applies them."""
         cur = self._current()
         return [cur["titles"], cur["footnotes"], cur["table"], cur["caption"], cur["grouplabel"]]
 
@@ -267,7 +406,11 @@ options = Options()
 
 
 def clinify_docx_default() -> PageSetup:
-    """The page setup in force: ``options.get("docx")``."""
+    """The page setup in force, ``clinify.options.get("docx")``.
+
+    Returns:
+        A [`PageSetup`][clinify.PageSetup].
+    """
     return options.get("docx")
 
 
